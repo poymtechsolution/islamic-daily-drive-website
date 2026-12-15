@@ -1218,7 +1218,7 @@ img,video{max-width:100%}
     <button class="tile" data-goto="kids"><b>🌱 Children's Corner</b><span>Duas, lessons &amp; a quiz</span></button>
     <button class="tile" data-goto="marriage"><b>💍 Marriage &amp; Family</b><span>Love, mercy &amp; kindness</span></button>
     <button class="tile" data-goto="support"><b>🤲 Support &amp; Subscribe</b><span>Help the khayr spread</span></button>
-    <button class="tile" data-open-bot="order"><b>💬 Customer Service &amp; Orders</b><span>Instant bot replies · WhatsApp escalation</span></button>
+    <button class="tile" data-open-bot="order"><b>💬 Customer Service, Orders &amp; Islamic Q&amp;A</b><span>Instant replies to any question · WhatsApp escalation</span></button>
     <button class="tile" data-goto="admin"><b>🔐 Admin</b><span>Owner login &amp; site preview for Basheer</span></button>
   </div>
   <article class="card">
@@ -3888,8 +3888,8 @@ var DEEDS=["Help your mother or father with one chore today — with a smile.","
   <div class="bot-head">
     <span class="bot-avatar" aria-hidden="true">IDD</span>
     <div>
-      <h2>Assalamu alaikum — Customer Service</h2>
-      <p>I reply instantly. If you still need a person, I will prepare your message for WhatsApp.</p>
+      <h2>Assalamu alaikum — Help, Orders &amp; Islamic Q&amp;A</h2>
+      <p>Ask any Islamic question, order ebooks, or get app help. Need a person? I will prepare your WhatsApp message.</p>
     </div>
     <button class="bot-close" id="botClose" type="button" aria-label="Close customer service chat">×</button>
   </div>
@@ -3901,7 +3901,7 @@ var DEEDS=["Help your mother or father with one chore today — with a smile.","
   </div>
   <form class="bot-form" id="botForm">
     <label class="sr-only" for="botInput" style="position:absolute;left:-9999px">Type your question</label>
-    <input id="botInput" type="text" autocomplete="off" placeholder="Ask about ebooks, payment, app…" />
+    <input id="botInput" type="text" autocomplete="off" placeholder="Ask an Islamic question or about orders…" />
     <button type="submit">Send</button>
   </form>
 </section>
@@ -3991,9 +3991,10 @@ var WHATSAPP_NUMBER = "2348107342174";
     },320);
   }
 
-  var MAIN_QUICK=["🛍 Order an ebook","🎁 Free samples","💰 Prices","💳 How to pay","📥 After payment / download",
-    "📱 Download app","🕌 Prayer times","📖 Qur'an","🤲 Duas & adhkar","💍 Marriage & family",
-    "↩ Refund / problem","🤝 Affiliate — earn 40%","👤 Talk to a person"];
+  var MAIN_QUICK=["❓ Ask Islamic question","🤲 Dua for me","🕌 Prayer help","🛍 Order an ebook","🎁 Free samples",
+    "💰 Prices","💳 How to pay","📥 After payment / download","📱 Download app","⏰ Prayer times",
+    "📖 Qur'an","🌿 Duas & adhkar","💍 Marriage & family","↩ Refund / problem",
+    "🤝 Affiliate — earn 40%","👤 Talk to a person"];
   function setQuick(labels){
     quick.innerHTML="";quick.scrollLeft=0;
     labels.forEach(function(label){
@@ -4089,18 +4090,555 @@ var WHATSAPP_NUMBER = "2348107342174";
   function handleBotAction(action){
     if(action==="order")startOrder();
     if(action==="escalate")startEscalation();
-    if(action==="menu"){state.step="";setQuick(MAIN_QUICK);botSay("How can I help you today? Tap a topic below or type your question.")}
+    if(action==="menu"){state.step="";setQuick(MAIN_QUICK);botSay("How can I help you today? Ask any Islamic question, tap a topic below, or type your question.")}
+    if(action==="islamic")reply("Ask Islamic question");
+    if(action==="dua")reply("Dua for me");
+    if(action==="prayer")reply("Prayer help");
+  }
+
+  /* ============================================================
+     ISLAMIC Q&A + GENERAL QUESTIONS
+     Answers are general Qur'an & Sunnah information drawn from
+     this website's verified content (Qur'an verses, hadith and
+     duas with references). Personal fatwa, divorce, inheritance
+     and medical matters are referred to qualified scholars /
+     professionals and to WhatsApp escalation. Unknown questions
+     are never invented — they are noted for a person.
+     ============================================================ */
+  var ISLAMIC_QUICK=["🤲 Dua for anxiety","💧 How to perform wudu","🕌 How to pray salah",
+    "🌙 Fasting rules","💰 Zakat explained","📖 Verse about patience","📜 Hadith about mother",
+    "💍 Marriage advice","🌿 Repentance (tawbah)","↩ Back to main menu"];
+  var DUA_QUICK=["Dua for anxiety","Dua for debt and rizq","Dua for healing","Dua for a child",
+    "Dua for marriage","Dua for my parents","Dua for exams","Dua for travel",
+    "Dua for forgiveness","Morning and evening adhkar","↩ Back to main menu"];
+  var PRAYER_QUICK=["How to pray salah","Prayer times","How to perform wudu","I missed a prayer",
+    "Tahajjud and witr","Friday Jumu'ah prayer","Qibla direction","Focus in prayer",
+    "Dua after adhan","↩ Back to main menu"];
+
+  function act(label,goto){return{label:label,goto:goto}}
+  function actBot(label,bot){return{label:label,bot:bot}}
+  function sayAnswer(topic,text,actions){
+    state.topic=topic;botSay(text,actions);refreshWhatsApp();return true;
+  }
+  function phraseHit(t,phrase){
+    var stem=phrase.charAt(phrase.length-1)==="*";
+    if(stem)phrase=phrase.slice(0,-1);
+    var i=t.indexOf(phrase);
+    while(i>-1){
+      var before=i===0?" ":t.charAt(i-1);
+      var after=t.charAt(i+phrase.length)||" ";
+      var beforeOk=!(before>="a"&&before<="z");
+      var afterOk=stem||!(after>="a"&&after<="z");
+      if(beforeOk&&afterOk)return true;
+      i=t.indexOf(phrase,i+1);
+    }
+    return false;
+  }
+  var STOP={the:1,and:1,for:1,what:1,how:1,does:1,did:1,about:1,with:1,from:1,that:1,this:1,
+    please:1,tell:1,give:1,show:1,find:1,want:1,need:1,know:1,there:1,when:1,where:1,which:1,
+    who:1,why:1,can:1,you:1,your:1,have:1,has:1,are:1,was:1,were:1,will:1,would:1,should:1,
+    allah:1,prophet:1,muhammad:1,islam:1,islamic:1,quran:1,hadith:1,dua:1,verse:1,ayah:1,
+    surah:1,say:1,says:1,said:1,any:1,some:1,more:1,into:1,upon:1,over:1,under:1,very:1,just:1};
+  function queryWords(text){
+    var words=text.toLowerCase().replace(/[^a-z0-9\s']/g," ").split(/\s+/),out=[];
+    words.forEach(function(w){
+      w=w.replace(/^'+|'+$/g,"");
+      if(w.length>=3&&!STOP[w]&&out.indexOf(w)<0)out.push(w);
+    });
+    return out;
+  }
+  function searchLibrary(list,words,titleOf,textOf){
+    if(!list||!words.length)return null;
+    var best=null,bestScore=0;
+    list.forEach(function(item){
+      var title=(titleOf(item)||"").toLowerCase(),body=(textOf(item)||"").toLowerCase(),score=0;
+      words.forEach(function(w){
+        if(title.indexOf(w)>-1)score+=3;
+        else if(body.indexOf(w)>-1)score+=1;
+      });
+      if(score>bestScore){bestScore=score;best=item}
+    });
+    return bestScore>0?{item:best,score:bestScore}:null;
+  }
+  function duaAnswer(found){
+    var d=found.item;
+    return sayAnswer("Dua — "+d.title,
+      "May Allah answer your dua and ease your heart. Here is an authentic dua for this:\n\n"+
+      "🤲 "+d.title+"\n"+d.ar+"\n"+d.tr+"\n\n“"+d.en+"”\n— "+d.ref+
+      "\n\nRepeat it with certainty, especially in sujud and the last third of the night. Allah says: “Call upon Me; I will respond to you.” (Qur'an 40:60)",
+      [act("More duas","duas"),act("Adhkar & dhikr","dhikr"),actBot("Talk to a person","escalate")]);
+  }
+  function hadithAnswer(found){
+    var h=found.item;
+    return sayAnswer("Hadith — "+h.cat,
+      "The Prophet Muhammad ﷺ said:\n\n“"+h.text+"”\n\n— Narrated by "+h.narrator+" · "+h.source+
+      "\n\nMay Allah help us live by it. You can search more authentic hadith by theme on this website.",
+      [act("Read more hadith","hadith"),act("Read the Qur'an","quran"),actBot("Ask another question","islamic")]);
+  }
+  function verseAnswer(found){
+    var v=found.item;
+    return sayAnswer("Qur'an — "+v.theme,
+      "Allah says in the Qur'an:\n\n"+v.ar+"\n“"+v.en+"”\n— "+v.ref+" · "+v.theme+
+      "\n\n"+v.reflect,
+      [act("Read the Qur'an","quran"),act("Duas from Qur'an & Sunnah","duas"),actBot("Ask another question","islamic")]);
+  }
+
+  /* Knowledge base: k = keyword phrases, go = website section.
+     Longer, more specific phrases win over general ones. */
+  var KB=[
+  {d:1,k:"dua for anxiety|anxiety|anxious|worried|worrying|stress|stressed|overthinking|very sad|sadness|depressed|depression|heart is heavy|no peace|peace of heart|calm my heart|mental health",
+   topic:"Dua for anxiety & peace of heart",go:"duas",goLabel:"Duas for anxiety",
+   text:"May Allah calm your heart and replace your worry with peace. Allah promises: “Verily, in the remembrance of Allah do hearts find rest.” (Qur'an 13:28)\n\n🤲 Dua of the Prophet ﷺ:\nاللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ، وَغَلَبَةِ الرِّجَالِ\nAllahumma inni a'udhu bika minal-hammi wal-hazan, wal-'ajzi wal-kasal, wal-bukhli wal-jubn, wa dala'id-dayn, wa ghalabatir-rijal.\n“O Allah, I seek refuge in You from anxiety and sorrow, weakness and laziness, miserliness and cowardice, the burden of debt and being overpowered by men.” (Sahih al-Bukhari 6369)\n\nAlso repeat the dua of Yunus (AS): La ilaha illa anta, subhanak, inni kuntu minaz-zalimin (Qur'an 21:87), keep morning/evening adhkar, and pray on time. If sadness is heavy or lasting, please also speak to a trusted person or health professional — seeking help is part of taking the means Allah gave us."},
+  {d:1,k:"dua for debt|debt|owing money|rizq|provision|money problem|financial problem|poverty|dua for a job|need a job|unemployed|job interview|halal income|business success|increase my income",
+   topic:"Dua for debt, rizq & provision",go:"duas",goLabel:"Duas for provision",
+   text:"May Allah open halal doors for you and free you from debt. The Prophet ﷺ taught this dua for debt and provision:\n\n🤲 اللَّهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ\nAllahummak-fini bi-halalika 'an haramik, wa aghnini bi-fadlika 'amman siwak.\n“O Allah, suffice me with what You have made halal over what You have made haram, and enrich me by Your bounty over all besides You.” (Jami' at-Tirmidhi 3563)\n\nMusa (AS), with nothing, prayed: Rabbi inni lima anzalta ilayya min khayrin faqir — “My Lord, I am in need of whatever good You send down to me.” (Qur'an 28:24) Allah then gave him work, home and family.\n\nKeep istighfar daily, pray Fajr, give small sadaqah, and take halal steps — apply, learn a skill, and avoid riba (interest). Our ebook “Istighfar, Rizq & Debt-Worry” (₦2,500) walks this path with Qur'an and Sunnah."},
+  {d:1,k:"dua for healing|dua for the sick|dua for sick|sick person|i am sick|illness|hospital|in pain|healing|cure for|disease|my health|recover*",
+   topic:"Dua for healing & illness",go:"ruqyah",goLabel:"Ruqyah healing session",
+   text:"May Allah grant complete healing — He is Ash-Shafi, the Healer. The Prophet ﷺ would place his hand on the sick and say:\n\n🤲 اللَّهُمَّ رَبَّ النَّاسِ، أَذْهِبِ الْبَأْسَ، اشْفِ أَنْتَ الشَّافِي، لَا شِفَاءَ إِلَّا شِفَاؤُكَ، شِفَاءً لَا يُغَادِرُ سَقَمًا\nAllahumma Rabban-nas, adh-hibil-ba's, ishfi antash-Shafi, la shifa'a illa shifa'uk, shifa'an la yughadiru saqama.\n“O Allah, Lord of mankind, remove the harm and heal — You are the Healer; there is no healing except Your healing, a healing that leaves no illness.” (Sahih al-Bukhari 5743; Sahih Muslim 2191)\n\nAllah says of the Qur'an: “We send down of the Qur'an that which is healing and mercy for the believers.” (Qur'an 17:82) Recite Al-Fatihah, Ayat al-Kursi and the three Quls over yourself — our Ruqyah session guides you step by step.\n\nPlease also continue medical care: “Seek treatment, for Allah has not sent down a disease without sending down its cure.” (Sunan Abi Dawud 3855) I cannot diagnose illness or promise a cure — cure is from Allah alone."},
+  {d:1,k:"pregnan*|motherhood|trying to conceive|conceive|fertility|waiting for a child|want a child|dua for a child|dua for children|childbirth|safe delivery|labour pain",
+   topic:"Dua for motherhood & waiting",go:"duas",goLabel:"Duas for family",
+   text:"May Allah bless you with righteous children and make waiting easy on your heart. Zakariya (AS) waited long, then prayed:\n\n🤲 رَبِّ هَبْ لِي مِن لَّدُنكَ ذُرِّيَّةً طَيِّبَةً ۖ إِنَّكَ سَمِيعُ الدُّعَاءِ\nRabbi hab li mil-ladunka dhurriyyatan tayyibah, innaka Sami'ud-du'a'.\n“My Lord, grant me from Yourself a good offspring. Indeed, You are the Hearer of supplication.” (Qur'an 3:38)\n\nAlso: Rabbana hab lana min azwajina wa dhurriyyatina qurrata a'yun — “Our Lord, grant us from our spouses and offspring comfort to our eyes.” (Qur'an 25:74)\n\nKeep tahajjud, istighfar and sadaqah, take medical advice where needed, and do not compare your story with others — Allah's timing is perfect. Our Marriage, Waiting & Motherhood Journal (₦2,500) was written for this season."},
+  {d:1,k:"dua for marriage|dua for a spouse|find a spouse|get married|seeking marriage|righteous spouse|dua for husband|dua for wife",
+   topic:"Dua for marriage & a righteous spouse",go:"marriage",goLabel:"Marriage & family",
+   text:"May Allah grant you a righteous spouse who is coolness to your eyes. Pray:\n\n🤲 رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا\nRabbana hab lana min azwajina wa dhurriyyatina qurrata a'yun, waj'alna lil-muttaqina imama.\n“Our Lord, grant us from our spouses and offspring comfort to our eyes, and make us leaders for the righteous.” (Qur'an 25:74)\n\nAllah made marriage a sign of tranquillity, love and mercy (Qur'an 30:21). Choose religion and character first: “Choose the one with religion, may you prosper.” (Sahih al-Bukhari 5090) Pray istikharah, consult trusted family, meet in a halal way with a mahram, and keep your boundaries until nikah."},
+  {d:1,k:"dua for my mother|dua for my father|dua for parents|dua for my parents|my mother|my father|parents|mother|father",
+   topic:"Dua for parents",go:"duas",goLabel:"Duas for parents",
+   text:"May Allah reward you for remembering your parents. Allah commands kindness to them and teaches us this dua:\n\n🤲 رَّبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا\nRabbir-hamhuma kama rabbayani saghira.\n“My Lord, have mercy upon them as they brought me up when I was small.” (Qur'an 17:24)\n\nThe Prophet ﷺ said your mother is most deserving of your good companionship — three times — then your father. (Sahih al-Bukhari 5971; Sahih Muslim 2548)\n\nIf they are alive: call, visit, serve and speak gently. If they have passed: make this dua daily, give sadaqah for them, and keep ties with their loved ones — a righteous child who prays for them is ongoing reward. (Sahih Muslim 1631)"},
+  {d:1,k:"exam*|studying|student|university|school admission|memorise|memorize|hifz|learn the quran|memorizing quran|passing my",
+   topic:"Dua for exams & study",go:"duas",goLabel:"Duas for knowledge",
+   text:"May Allah open your mind and bless your effort. Pray:\n\n🤲 رَّبِّ زِدْنِي عِلْمًا — Rabbi zidni 'ilma. “My Lord, increase me in knowledge.” (Qur'an 20:114)\n\nAnd Musa's (AS) dua: Rabbish-rah li sadri, wa yassir li amri, wahlul 'uqdatan mil-lisani, yafqahu qawli — “My Lord, expand my chest, ease my task, and untie the knot from my tongue.” (Qur'an 20:25–28)\n\nBefore a hard task: Allahumma la sahla illa ma ja'altahu sahla — “O Allah, there is no ease except what You make easy.” (Sahih Ibn Hibban 2427)\n\nPray Fajr, study in focused sessions, revise aloud, sleep well, and enter with Bismillah and trust in Allah. Our Exam Season Dua & Study Planner is ₦2,000."},
+  {d:1,k:"travel*|journey|long trip|flight|leaving home|leaving the house|going on a trip",
+   topic:"Dua for travel",go:"duas",goLabel:"Travel duas",
+   text:"May Allah protect you on your journey and return you safely. When riding or travelling, say:\n\n🤲 سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ ۝ وَإِنَّا إِلَى رَبِّنَا لَمُنْقَلِبُونَ\nSubhanalladhi sakhkhara lana hadha wa ma kunna lahu muqrinin, wa inna ila Rabbina lamunqalibun.\n“Glory be to Him who subjected this to us… and indeed, to our Lord we will return.” (Qur'an 43:13–14; Sahih Muslim 1342)\n\nLeaving home: Bismillah, tawakkaltu 'alallah, wa la hawla wa la quwwata illa billah — “In Allah's name, I trust in Allah; there is no might except with Allah.” (Sunan Abi Dawud 5095)\n\nThe traveller may shorten four-rak'ah prayers to two (qasr) and combine Dhuhr/'Asr and Maghrib/'Isha — details differ by school, so follow the one you trust."},
+  {k:"repent*|tawbah|taubah|forgiveness|forgive me|major sin|sins|committed a sin|feel guilty|return to allah",
+   topic:"Repentance (tawbah) & forgiveness",go:"duas",goLabel:"Duas for forgiveness",
+   text:"Do not despair — Allah loves those who return to Him. He says: “Do not despair of the mercy of Allah. Indeed, Allah forgives all sins.” (Qur'an 39:53)\n\n🤲 Adam's (AS) dua: Rabbana zalamna anfusana, wa il-lam taghfir lana wa tarhamna lanakunanna minal-khasirin — “Our Lord, we have wronged ourselves; if You do not forgive us and have mercy on us, we will be among the losers.” (Qur'an 7:23)\n\nSincere tawbah has four steps: 1) stop the sin, 2) regret it in your heart, 3) resolve never to return, 4) restore people's rights if you wronged anyone. Then pray two rak'ahs, say Astaghfirullah often — the Prophet ﷺ sought forgiveness over seventy times a day (Sahih Muslim 2702) — and follow the bad deed with good deeds. (Jami' at-Tirmidhi 1987)"},
+  {d:1,k:"evil eye|hasad|jinn|magic|sihr|protection|protect me|protect my family|shaytan|devil|whisper*|amulet",
+   topic:"Protection, evil eye & ruqyah",go:"ruqyah",goLabel:"Ruqyah session",
+   text:"May Allah protect you and your family from every harm. Your daily fortress is the morning and evening adhkar — especially Ayat al-Kursi (Qur'an 2:255), the three Quls (Al-Ikhlas, Al-Falaq, An-Nas) three times, and:\n\n🤲 بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ، وَهُوَ السَّمِيعُ الْعَلِيمُ\nBismillahilladhi la yadurru ma'asmihi shay'un fil-ardi wa la fis-sama', wa huwas-Sami'ul-'Alim — three times morning and evening. (Sunan Abi Dawud 5088)\n\nRecite Surah Al-Baqarah at home: “Shaytan flees from a house in which Surah Al-Baqarah is recited.” (Sahih Muslim 780) Our Ruqyah session recites the full protection in order.\n\nAvoid amulets, fortune-tellers and anyone claiming knowledge of the unseen. I cannot diagnose spiritual affliction — for persistent distress, see a qualified scholar you trust and a doctor where needed."},
+  {d:1,k:"istikharah|istikhara|big decision|confused|which to choose|guidance|guide me|feeling lost|direction in life|should i accept",
+   topic:"Istikharah & guidance",go:"duas",goLabel:"Duas for guidance",
+   text:"When facing a decision, pray istikharah as the Prophet ﷺ taught (Sahih al-Bukhari 1166):\n\n1) Pray two rak'ahs of voluntary prayer.\n2) Then say: Allahumma inni astakhiruka bi-'ilmik, wa astaqdiruka bi-qudratik, wa as'aluka min fadlikal-'azim — “O Allah, I seek Your guidance by Your knowledge and ability by Your power, and I ask You of Your great bounty…” — then name your need and ask Allah to decree it if it is good for your religion, life and end, or turn it away if harmful, and make you content.\n3) Consult trustworthy people, weigh the facts, then decide and trust Allah. The answer often comes as ease or obstacles, not only dreams.\n\nAlso pray: Allahumma-hdini wa saddidni — “O Allah, guide me and keep me on the right course.” (Sahih Muslim 2725)"},
+  {k:"patience|sabr|hardship|suffering|trial|being tested|difficult time|why me|hopeless|despair|giving up|life is hard",
+   topic:"Patience in hardship",go:"duas",goLabel:"Duas for hardship",
+   text:"May Allah strengthen you — your pain is seen by Him. Allah says: “Seek help through patience and prayer. Indeed, Allah is with the patient.” (Qur'an 2:153) And: “So, surely with hardship comes ease. Surely with hardship comes ease.” (Qur'an 94:5–6)\n\n“Allah does not burden a soul beyond that it can bear.” (Qur'an 2:286) The Prophet ﷺ said no fatigue, illness, anxiety or sorrow befalls a Muslim — even a thorn's prick — except Allah expiates sins by it. (Sahih al-Bukhari 5641)\n\nHold your five prayers, repeat Hasbunallahu wa ni'mal-wakil (Qur'an 3:173), pour your grief to Allah like Ya'qub (AS) did (Qur'an 12:86), and take one small step each day. You are not abandoned. (Qur'an 93:3)"},
+  {k:"grateful|gratitude|thank allah|count my blessings|blessings",
+   topic:"Gratitude (shukr)",go:"duas",goLabel:"Duas of gratitude",
+   text:"Alhamdulillah for a grateful heart. Allah promises: “If you are grateful, I will surely increase you.” (Qur'an 14:7)\n\n🤲 Rabbi awzi'ni an ashkura ni'mataka-llati an'amta 'alayya wa 'ala walidayya, wa an a'mala salihan tardah — “My Lord, enable me to be grateful for Your favour upon me and my parents, and to do righteousness that You approve.” (Qur'an 27:19)\n\nPractise it: say Alhamdulillah after every blessing, name three blessings aloud daily, thank people (whoever does not thank people does not thank Allah — Jami' at-Tirmidhi 1954), and use the blessing in obedience and sadaqah."},
+  {k:"morning adhkar|evening adhkar|adhkar|azkar|dhikr|remembrance|tasbih|subhanallah|alhamdulillah|allahu akbar|astaghfirullah|la ilaha illallah",
+   topic:"Adhkar & dhikr",go:"dhikr",goLabel:"Adhkar audio & dhikr counter",
+   text:"Dhikr is life for the heart: “Verily, in the remembrance of Allah do hearts find rest.” (Qur'an 13:28)\n\nMeanings: SubhanAllah = Glory be to Allah. Alhamdulillah = All praise is for Allah. Allahu Akbar = Allah is the Greatest. Astaghfirullah = I seek Allah's forgiveness. La ilaha illallah = None has the right to be worshipped but Allah.\n\nKeep the complete morning and evening adhkar daily — Ayat al-Kursi, the three Quls, and the Prophet's ﷺ duas — they are your protection. This website plays them in order with audio, and has a dhikr counter. After each salah: SubhanAllah, Alhamdulillah, Allahu Akbar — 33 times each. (Sahih Muslim 595)"},
+  {d:1,k:"before sleep|sleeping dua|wake up|waking up|before eating|after eating|entering the masjid|leaving the masjid|when it rains|toilet dua|daily duas",
+   topic:"Daily duas",go:"duas",goLabel:"All daily duas",
+   text:"Beautiful — the Sunnah fills the day with remembrance:\n\n• Before sleep: Bismika Allahumma amutu wa ahya — “In Your name, O Allah, I die and I live.” (Sahih al-Bukhari 6324) Also recite Ayat al-Kursi and the three Quls, blow into your hands and wipe over your body. (Sahih al-Bukhari 5017)\n• On waking: Alhamdulillahilladhi ahyana ba'da ma amatana wa ilayhin-nushur. (Sahih al-Bukhari 6312)\n• Before eating: Bismillah. If you forget, say Bismillahi awwalahu wa akhirahu. (Sahih al-Bukhari 5376; Sunan Abi Dawud 3767)\n• After eating: Alhamdulillahilladhi at'amani hadha wa razaqanihi min ghayri hawlin minni wa la quwwah. (Jami' at-Tirmidhi 3458)\n• Entering masjid (right foot): Allahumma-ftah li abwaba rahmatik. Leaving (left foot): Allahumma inni as'aluka min fadlik. (Sahih Muslim 713)\n• Rain: Allahumma sayyiban nafi'an — “O Allah, beneficial rain.” (Sahih al-Bukhari 1032)\n\nOur Duas section has each with Arabic, transliteration and meaning."},
+  {d:1,k:"how to make dua|dua accepted|best time for dua|when is dua|make dua for me|pray for me|dua for me|supplication|dua not answered|not answered|waiting for answer",
+   topic:"How to make dua",go:"duas",goLabel:"Duas from Qur'an & Sunnah",
+   text:"May Allah answer you with what is best. Allah invites you: “Call upon Me; I will respond to you.” (Qur'an 40:60) And: “Indeed I am near. I respond to the call of the caller when he calls upon Me.” (Qur'an 2:186)\n\nHow: begin with praise of Allah and salawat on the Prophet ﷺ, raise your hands, ask with certainty and humility, repeat three times, and end with salawat. Keep your food and income halal, and do not be hasty.\n\nBest times: the last third of the night (Sahih al-Bukhari 1145), in sujud — “the closest a servant is to his Lord is while prostrating” (Sahih Muslim 482), between adhan and iqamah (Sunan Abi Dawud 521), on Friday, and while fasting.\n\nIf the answer delays, it is not rejection: Allah may give it later, avert a harm instead, or store it for the Hereafter. Tell me your situation — anxiety, debt, family, health — and I will give you a specific dua, in shaa Allah."},
+  {k:"breaks wudu|break wudu|invalidates wudu|wudu broken|what breaks|fart|passing wind|touching my wife|touching my husband|wiping over socks|khuff",
+   topic:"What breaks wudu",go:"teachings",goLabel:"Wudu lesson",
+   text:"Wudu is broken by: anything exiting from the front or back passage (urine, stool, wind, madhi), deep sleep where awareness is lost, and fainting. Touching the private part directly breaks it according to the majority (Sunan Abi Dawud 181); the Hanafi school holds it does not. Eating camel meat breaks it in the Hanbali school (Sahih Muslim 360). Skin contact with the opposite sex breaks it in the Shafi'i school; Hanafi and Maliki hold it does not without desire or discharge.\n\nFollow the school you trust and do not let differences divide hearts. Wiping over socks (khuffayn) worn in a state of wudu is permitted: one day and night for the resident, three days for the traveller. (Sahih Muslim 276)\n\nIf you are unsure whether you broke wudu, certainty is not removed by doubt — stay on your wudu until you are sure."},
+  {k:"how to perform wudu|how to do wudu|wudu|ablution|wash before prayer|purification before prayer",
+   topic:"How to perform wudu",go:"teachings",goLabel:"Wudu step by step",
+   text:"Allah commands: “O you who believe, when you rise for prayer, wash your faces and your hands up to the elbows, wipe over your heads, and wash your feet up to the ankles.” (Qur'an 5:6) “Purity is half of faith.” (Sahih Muslim 223)\n\nWudu steps: 1) Intention in the heart, say Bismillah. 2) Wash hands to wrists ×3. 3) Rinse mouth ×3, sniff water into nose and blow out ×3. 4) Wash whole face ×3. 5) Wash arms to elbows ×3, right then left. 6) Wipe head front to back once, then ears. 7) Wash feet to ankles ×3, right then left, fingers between toes.\n\nFinish with: Ashhadu an la ilaha illallah, wahdahu la sharika lah, wa ashhadu anna Muhammadan 'abduhu wa rasuluh. Allahummaj-'alni minat-tawwabin, waj-'alni minal-mutatahhirin — the eight gates of Paradise open for whoever says it. (Sahih Muslim 234)\n\nWashing each part once fulfils the obligation; three is the complete sunnah. Our Teachings section has the full lesson with what breaks wudu."},
+  {k:"ghusl|ritual bath|janabah|after intercourse|wet dream|after my period|after menstruation|after hayd|nifas ends",
+   topic:"Ghusl — ritual bath",go:"teachings",goLabel:"Ghusl complete method",
+   text:"Ghusl is washing the whole body to lift major impurity. “And if you are in a state of janabah, then purify yourselves.” (Qur'an 5:6)\n\nGhusl is required: after intercourse, after ejaculation with desire (awake or wet dream), and when menstruation or post-natal bleeding ends. It is recommended on Friday before Jumu'ah, before Eid, and before ihram.\n\nMethod as 'A'ishah (RA) described: intention and Bismillah; wash hands ×3; wash private parts; make complete wudu; pour water over the head into the roots of the hair ×3 (braids need not be undone if water reaches the roots — Sahih Muslim 330); pour water over the whole body, right side then left, rubbing so no spot stays dry; wash feet if delayed. (Sahih al-Bukhari 248; Sahih Muslim 316)\n\nAfter ghusl you may pray without a new wudu unless something breaks it. Madhi (pre-seminal fluid) needs washing the part and wudu only, not ghusl. (Sahih al-Bukhari 132)"},
+  {k:"tayammum|dry ablution|no water|without water|cannot use water",
+   topic:"Tayammum",go:"teachings",goLabel:"Tayammum lesson",
+   text:"When water is truly unavailable or using it would cause harm, Allah gave tayammum: “…and you do not find water, then seek clean earth and wipe over your faces and hands with it. Allah does not intend to make difficulty for you.” (Qur'an 5:6)\n\nMethod: intention and Bismillah; strike both palms once on clean earth, sand or stone; blow off excess dust; wipe the whole face once; wipe the hands to the wrists, right with left palm then left with right palm.\n\nThe Prophet ﷺ taught 'Ammar ibn Yasir (RA): “It would have been enough for you to strike the earth with your hands, blow on them, then wipe your face and hands.” (Sahih al-Bukhari 338; Sahih Muslim 368) Tayammum lifts minor and major impurity, and ends when usable water is found."},
+  {k:"missed prayer|missed a prayer|missed fajr|missed salah|forgot to pray|overslept|make up prayer|qada|pray late|missed my prayer",
+   topic:"Missed prayers",go:"prayer",goLabel:"Prayer times",
+   text:"Do not despair — return to Allah and pray. The Prophet ﷺ said: “Whoever forgets a prayer, let him pray it when he remembers it; there is no expiation for it except that.” (Sahih al-Bukhari 597; Sahih Muslim 684)\n\nIf you overslept or forgot: pray as soon as you wake or remember, even if the sun has risen. If prayers were missed deliberately or over a long period, repent sincerely, guard the five prayers from today, and make up what you can gradually — scholars differ on details, so ask a scholar you trust about your case.\n\nProtect Fajr: sleep early, set alarms away from the bed, make wudu and adhkar before sleep, and ask family to wake you. “The most beloved deeds to Allah are those most consistent, even if small.” (Sahih al-Bukhari 6464)"},
+  {k:"tahajjud|night prayer|witr|taraweeh|tarawih|voluntary prayer|sunnah prayer|rawatib|duha prayer|qiyam",
+   topic:"Tahajjud, witr & voluntary prayers",go:"dhikr",goLabel:"Adhkar & dhikr",
+   text:"Voluntary prayers draw you near to Allah: “My servant continues to draw near to Me with voluntary deeds until I love him.” (Sahih al-Bukhari 6502)\n\n• Tahajjud: pray in the last third of the night, even two rak'ahs. “Our Lord descends every night to the lowest heaven in the last third of the night and says: Who is calling upon Me that I may answer him?” (Sahih al-Bukhari 1145)\n• Witr: end your night prayer with an odd number — one, three or more rak'ahs after 'Isha.\n• Rawatib: 12 rak'ahs around the obligatory prayers — 2 before Fajr, 4 before Dhuhr, 2 after Dhuhr, 2 after Maghrib, 2 after 'Isha; a house in Paradise is built for whoever keeps them. (Sahih Muslim 728)\n• Taraweeh: night prayers in Ramadan after 'Isha, in congregation or at home.\n• Duha: two or more rak'ahs in the forenoon.\n\nStart small and consistent. Our ebook “Tahajjud & Silent Struggles” (₦2,500) helps you build the night habit."},
+  {k:"jumuah|jumu'ah|jumah|juma prayer|jummah|friday prayer|congregation|jamaah|pray in masjid|pray in mosque|friday virtues",
+   topic:"Jumu'ah & congregation",go:"prayer",goLabel:"Prayer times",
+   text:"Friday is the best day of the week. For Jumu'ah: make ghusl, wear clean clothes and perfume, go early, listen attentively to the khutbah, read Surah Al-Kahf — “Whoever reads Surah al-Kahf on Friday will have a light between the two Fridays” (Sahih Muslim 809) — send much salawat on the Prophet ﷺ, and seek the hour when dua is answered, especially late afternoon.\n\nPraying in congregation is twenty-seven times better than praying alone. (Sahih al-Bukhari 645) Men should strive for the masjid; women may pray at home, which is also rewarded, and may attend the masjid where facilities are suitable.\n\nJumu'ah replaces Dhuhr on Friday with two rak'ahs after the khutbah. Whoever misses it prays Dhuhr (four rak'ahs)."},
+  {k:"concentration in prayer|khushu|distracted in prayer|mind wanders|focus in prayer|lazy to pray|struggle to pray|don't feel like praying|not praying",
+   topic:"Khushu — focus in prayer",go:"teachings",goLabel:"Salah basics",
+   text:"Allah praises “the believers… who are humble in their prayer.” (Qur'an 23:1–2) Khushu grows with practice:\n\n1) Prepare: wudu calmly, clean place, phone away, pray on time — not rushed at the end.\n2) Remember Who you stand before; this may be your last prayer.\n3) Understand Al-Fatihah as a conversation — Allah responds to each verse. (Sahih Muslim 395)\n4) Recite slowly, vary surahs, and make dua in sujud: “The closest a servant is to his Lord is while prostrating, so make much dua.” (Sahih Muslim 482)\n5) If whispers come, seek refuge in Allah and gently return; do not abandon the prayer.\n\nIf you have been missing prayers, do not let Shaytan shame you into stopping completely. Pray the next one on time, repent for the past, and build one prayer at a time. “Seek help through patience and prayer.” (Qur'an 2:153)"},
+  {k:"how to pray|how to perform salah|how to perform prayer|salah steps|prayer steps|rakah|rak'ah|learn to pray|pray correctly|how many rakah",
+   topic:"How to pray salah",go:"teachings",goLabel:"Salah step by step",
+   text:"“Indeed, prayer has been decreed upon the believers at specified times.” (Qur'an 4:103) “Pray as you have seen me pray.” (Sahih al-Bukhari 631)\n\nThe five prayers: Fajr 2 rak'ahs, Dhuhr 4, 'Asr 4, Maghrib 3, 'Isha 4.\n\nOne rak'ah: stand facing Qibla in wudu, intend the prayer, say Allahu Akbar; recite Al-Fatihah — “There is no prayer for one who does not recite Al-Fatihah” (Sahih al-Bukhari 756) — then a surah in the first two rak'ahs; bow (ruku') saying Subhana Rabbiyal-'azim ×3; rise: Sami'allahu liman hamidah, Rabbana wa lakal-hamd; prostrate (sujud) saying Subhana Rabbiyal-a'la ×3 and make dua; sit and say Rabbighfir li; prostrate again. After the second rak'ah sit for tashahhud; in the final sitting add salawat and dua, then taslim right and left: As-salamu 'alaykum wa rahmatullah.\n\nSmall differences between schools are all from the Sunnah. Our Teachings section walks through salah, wudu and ghusl in full."},
+  {k:"prayer times|time for fajr|fajr time|maghrib time|when is fajr|when is maghrib|five prayers|daily prayers|names of prayers|next prayer",
+   topic:"Prayer times",go:"prayer",goLabel:"Open prayer times",
+   text:"The five daily prayers are Fajr (dawn), Dhuhr (midday), 'Asr (afternoon), Maghrib (sunset) and 'Isha (night) — “prayer has been decreed upon the believers at specified times.” (Qur'an 4:103)\n\nThis website calculates today's times for your location with a live countdown to the next prayer. Tap “Open prayer times” below and allow location if asked, or enter your city.\n\nGuard especially Fajr and 'Asr, and pray in congregation at the masjid when you can — twenty-seven times the reward of praying alone. (Sahih al-Bukhari 645)"},
+  {k:"qibla|qiblah|direction of prayer|kaaba direction|which direction",
+   topic:"Qibla direction",go:"qibla",goLabel:"Qibla compass",
+   text:"The Qibla is the direction of the Kaaba in Makkah: “Turn your face toward al-Masjid al-Haram, and wherever you are, turn your faces toward it.” (Qur'an 2:144)\n\nUse this website's Qibla compass — allow location and compass access, hold your phone flat, and turn until the needle points to the Kaaba. Keep away from metal and magnets, and calibrate by moving the phone in a figure-eight.\n\nIf you truly cannot determine the direction after trying, pray to the best of your judgement; Allah does not burden you beyond ability. Travellers praying voluntary prayers on a mount may face their direction of travel."},
+  {k:"adhan|iqamah|after salah|after prayer|dua after adhan|what to say after",
+   topic:"Adhan & after-salah adhkar",go:"dhikr",goLabel:"Adhkar & dhikr",
+   text:"When you hear the adhan, repeat what the muezzin says, then send salawat on the Prophet ﷺ and say:\n\n🤲 Allahumma Rabba hadhihid-da'watit-tammah was-salatil-qa'imah, ati Muhammadanil-wasilata wal-fadilah, wab'athhu maqaman mahmudanilladhi wa'adtah — “O Allah, Lord of this perfect call… grant Muhammad the intercession and honour, and raise him to the praised station You promised him.” (Sahih al-Bukhari 614)\n\nDua between adhan and iqamah is not rejected (Sunan Abi Dawud 521) — use those minutes well.\n\nAfter salah: Astaghfirullah ×3, then SubhanAllah, Alhamdulillah, Allahu Akbar ×33 each, completing one hundred with La ilaha illallah wahdahu la sharika lah, lahul-mulku wa lahul-hamd, wa huwa 'ala kulli shay'in qadir — sins are forgiven even if like foam on the sea. (Sahih Muslim 595) Add Ayat al-Kursi after each prayer."},
+  {k:"breaks the fast|break my fast|what breaks fasting|ate forgetfully|forgot i was fasting|make up fast|missed fast|pregnant fasting|breastfeeding fast|sick fasting|traveller fasting|traveler fasting|vomited while fasting",
+   topic:"What breaks the fast & exemptions",go:"teachings",goLabel:"Fasting basics",
+   text:"The fast is broken by deliberately eating, drinking or marital relations between Fajr and Maghrib, deliberate vomiting, and menstruation or post-natal bleeding beginning during the day.\n\nEating or drinking forgetfully does not break it: “it is Allah who fed him” — simply continue fasting. (Sahih al-Bukhari 1933)\n\nExemptions: the sick and traveller may break the fast and make up the days later; a woman in menstruation or post-natal bleeding does not fast and makes up the days (Sahih Muslim 335); the elderly or chronically ill who cannot fast feed a poor person per day. (Qur'an 2:184–185) Pregnant and breastfeeding women who fear harm: the majority say break the fast and make up days, some schools add feeding the poor — ask a scholar about your own case, and do not harm yourself or your baby."},
+  {k:"how to fast|fasting rules|fasting|suhoor|iftar|voluntary fast|monday thursday fast|white days|ashura|arafah fast",
+   topic:"How to fast",go:"ramadan",goLabel:"Ramadan section",
+   text:"“O you who believe, fasting is prescribed for you as it was prescribed for those before you, so that you may attain taqwa.” (Qur'an 2:183)\n\nHow: intend in your heart before Fajr; eat suhoor before dawn — “Take suhoor, for in suhoor there is blessing” (Sahih al-Bukhari 1923); from Fajr to Maghrib abstain from food, drink and marital relations, and guard your tongue: “Whoever does not give up false speech… Allah has no need of his giving up food and drink.” (Sahih al-Bukhari 1903) Break the fast promptly at Maghrib with dates or water: Dhahabaz-zama', wabtallatil-'uruq, wa thabatal-ajru in sha Allah. (Sunan Abi Dawud 2357)\n\nBeloved voluntary fasts: Mondays and Thursdays, the white days (13th–15th of each Hijri month), the Day of 'Arafah, and 'Ashura (10th Muharram)."},
+  {k:"ramadan|laylatul qadr|laylat al qadr|last ten nights|night of decree|month of fasting",
+   topic:"Ramadan & Laylatul Qadr",go:"ramadan",goLabel:"Ramadan section",
+   text:"Ramadan is the month the Qur'an was revealed, “a guidance for mankind” (Qur'an 2:185) — a month of fasting, prayer, Qur'an, charity and mercy. Whoever fasts it with faith and hope of reward has previous sins forgiven. (Sahih al-Bukhari 38)\n\nSeek Laylatul Qadr in the last ten nights, especially the odd nights: “The Night of Decree is better than a thousand months.” (Qur'an 97:3) 'A'ishah (RA) asked what to say, and the Prophet ﷺ taught: Allahumma innaka 'afuwwun tuhibbul-'afwa fa'fu 'anni — “O Allah, You are Pardoning and love to pardon, so pardon me.” (Jami' at-Tirmidhi 3513)\n\nPrepare with our Ramadan Ready planner (₦3,500) or start with its free sample in the shop."},
+  {k:"eid|qurbani|udhiyah|animal sacrifice|eid prayer",
+   topic:"Eid al-Fitr & Eid al-Adha",go:"ramadan",goLabel:"Ramadan & Eid",
+   text:"Allah gave this ummah two Eids. Eid al-Fitr is on 1st Shawwal, after Ramadan: give Zakat al-Fitr before the Eid prayer, eat dates before going out, say takbir, pray the Eid prayer in congregation, greet people with “Taqabbalallahu minna wa minkum” (may Allah accept from us and you), and visit family.\n\nEid al-Adha is on 10th Dhul-Hijjah, during Hajj: pray Eid, then offer qurbani (udhiyah) if able, sharing the meat with family, neighbours and the poor — “It is neither their meat nor their blood that reaches Allah, but the taqwa from you.” (Qur'an 22:37) The days of Tashriq (11th–13th) are days of eating, drinking and remembrance of Allah."},
+  {k:"zakat|zakah|nisab|zakat al fitr|fitrana|zakat on money|zakat on gold",
+   topic:"Zakat explained",go:"zakat",goLabel:"Zakat calculator",
+   text:"Zakat is the third pillar of Islam — purification of wealth and care for the poor. If your savings reach the nisab (about 85g of gold or 595g of silver in value) and a lunar year passes, you give 2.5% of your zakatable wealth: cash, gold, silver and trade goods, minus immediate debts.\n\nRecipients are named by Allah: the poor, the needy, zakat workers, those whose hearts are reconciled, freeing captives, debtors, in Allah's cause, and the stranded traveller. (Qur'an 9:60)\n\nZakat al-Fitr is given before Eid al-Fitr prayer for each person in your care, as food or its value according to your school. Use this website's Zakat calculator step by step, and ask a qualified scholar for complex assets, business stock or pensions."},
+  {k:"sadaqah|charity|donate|giving to poor|feed the poor|help the needy",
+   topic:"Sadaqah & charity",go:"zakat",goLabel:"Zakat & giving",
+   text:"Sadaqah never decreases wealth; it purifies it and shades you on the Day of Judgment. Allah likens spending in His way to a seed growing seven ears, each with a hundred grains — and He multiplies for whom He wills. (Qur'an 2:261)\n\nCharity is wider than money: “Every act of kindness is charity” — even meeting your brother with a cheerful face (Jami' at-Tirmidhi 1956), removing harm from the road, a good word, and helping someone carry their load.\n\nGive secretly where possible, start with family and neighbours in need, and give regularly even if small: “The most beloved deeds to Allah are the most consistent, even if small.” (Sahih al-Bukhari 6464)"},
+  {k:"hajj|pilgrimage|arafah|mina|ihram|tawaf|rites of hajj",
+   topic:"Hajj basics",go:"teachings",goLabel:"Islamic teachings",
+   text:"Hajj is the fifth pillar, obligatory once in a lifetime for whoever is able: “Pilgrimage to the House is a duty owed to Allah by people who are able to undertake it.” (Qur'an 3:97)\n\nIn brief, in Dhul-Hijjah: enter ihram with intention and talbiyah (Labbayk Allahumma labbayk); on 8th go to Mina; on 9th stand at 'Arafah in dua until sunset — “Hajj is 'Arafah” (Jami' at-Tirmidhi 889); spend the night at Muzdalifah; on 10th stone Jamrat al-'Aqabah, offer sacrifice, shave or trim, and perform Tawaf al-Ifadah and sa'i; then days of Tashriq in Mina with stoning, ending with farewell tawaf.\n\nAn accepted Hajj has no reward except Paradise. (Sahih al-Bukhari 1773) Learn the rites from qualified teachers before travelling, and may Allah invite you soon."},
+  {k:"umrah|umra|lesser pilgrimage",
+   topic:"Umrah basics",go:"teachings",goLabel:"Islamic teachings",
+   text:"Umrah can be performed any time of year and is expiation for sins between one Umrah and the next. (Sahih al-Bukhari 1773)\n\nSteps: make ghusl and enter ihram at the miqat with intention and talbiyah; in Makkah perform tawaf — seven circuits around the Kaaba, beginning at the Black Stone; pray two rak'ahs behind Maqam Ibrahim if possible; drink Zamzam and make dua; perform sa'i — seven lengths between Safa and Marwah; then shave or trim the hair to exit ihram.\n\nIn ihram avoid perfume, cutting hair/nails, marital relations, hunting, and (for men) stitched garments and covering the head. Learn from qualified teachers and travel with a trustworthy group."},
+  {k:"janazah|funeral|someone died|has died|deceased|burial|condolence|inna lillahi|visiting graves|dua for the dead",
+   topic:"Death, janazah & condolence",go:"duas",goLabel:"Duas for the deceased",
+   text:"Inna lillahi wa inna ilayhi raji'un — “Indeed we belong to Allah, and indeed to Him we will return.” (Qur'an 2:156) May Allah have mercy on the deceased and comfort the family.\n\nThe rights of a deceased Muslim: washing (ghusl), shrouding (kafan), janazah prayer, and burial — done promptly and gently. In janazah prayer (standing, four takbirs, no ruku' or sujud) we recite Al-Fatihah, send salawat on the Prophet ﷺ, and make sincere dua for the deceased: Allahummaghfir lahu warhamhu — “O Allah, forgive him and have mercy on him…” (Sahih Muslim 963)\n\nAfter burial: make dua for steadfastness for them, give sadaqah on their behalf, and keep ties with their loved ones. “When a person dies, his deeds end except three: ongoing charity, knowledge benefited from, or a righteous child who prays for him.” (Sahih Muslim 1631) Visiting graves reminds us of the Hereafter; greet them with salam and pray for them, without asking the dead for needs."},
+  {k:"day of judgment|judgement day|qiyamah|hereafter|akhirah|jannah|paradise|jahannam|hellfire|barzakh|life after death|signs of the hour",
+   topic:"The Hereafter",go:"hadith",goLabel:"Hadith on the Hereafter",
+   text:"Belief in the Last Day is an article of faith: death, the life of the grave (barzakh), resurrection, the gathering, the scales of deeds, the bridge (sirat), and finally Jannah or Jahannam by Allah's mercy and justice.\n\n“Whoever does an atom's weight of good will see it, and whoever does an atom's weight of evil will see it.” (Qur'an 99:7–8) Yet none enters Paradise by deeds alone — not even the Prophet ﷺ — except by Allah's mercy. (Sahih al-Bukhari 6463)\n\nPrepare by guarding prayer, repenting daily, fulfilling people's rights, and doing small consistent good. Jannah is prepared for the righteous, “as wide as the heavens and earth” (Qur'an 3:133) — may Allah make us among its people."},
+  {k:"five pillars|pillars of islam|shahada|testimony of faith",
+   topic:"The five pillars of Islam",go:"teachings",goLabel:"Islamic teachings",
+   text:"The Prophet ﷺ said: “Islam is built upon five: testifying that none has the right to be worshipped but Allah and that Muhammad is the Messenger of Allah, establishing prayer, giving zakah, Hajj, and fasting Ramadan.” (Sahih al-Bukhari 8; Sahih Muslim 16)\n\n1) Shahada — Ashhadu an la ilaha illallah, wa ashhadu anna Muhammadan rasulullah.\n2) Salah — five daily prayers.\n3) Zakat — 2.5% of qualifying wealth yearly.\n4) Sawm — fasting Ramadan.\n5) Hajj — pilgrimage once if able.\n\nAsk me about any pillar and I will explain it step by step, in shaa Allah."},
+  {k:"six articles|articles of faith|articles of iman|belief in angels|angels|qadar|destiny|fate|predestination|jibreel|mikaeel",
+   topic:"Articles of iman, angels & qadar",go:"hadith",goLabel:"Hadith on faith",
+   text:"Iman has six articles: belief in Allah, His angels, His books, His messengers, the Last Day, and divine decree (qadar) — its good and its bad. (Sahih Muslim 8, the hadith of Jibreel)\n\nAngels are honoured servants created from light who never disobey Allah: Jibreel brings revelation, Mikaeel is over rain and provision, Israfil will blow the Trumpet, and angels record our deeds and guard us by Allah's command.\n\nQadar means Allah knew, wrote, willed and created all things — yet He gave us choice and responsibility. So take the means, work and pray, then trust: “Tie your camel and trust in Allah” in meaning; and what missed you was never going to hit you. Do not use qadar as an excuse for sin or laziness."},
+  {k:"tawhid|shirk|who is allah|oneness of allah|associating partners|worship others|idols|islamic monotheism",
+   topic:"Tawhid & shirk",go:"quran",goLabel:"Read Surah Al-Ikhlas",
+   text:"Tawhid is singling out Allah alone in worship: “Say: He is Allah, the One. Allah, the Eternal Refuge. He neither begets nor is born, nor is there to Him any equivalent.” (Qur'an 112)\n\nAllah has the most beautiful names — Ar-Rahman the Most Merciful, Al-'Alim the All-Knowing, As-Sami' the All-Hearing. He is near to whoever calls Him (Qur'an 2:186), and nothing is like Him. (Qur'an 42:11)\n\nShirk — directing worship such as dua, sacrifice or ultimate reliance to other than Allah — is the greatest sin, because it gives the Creator's right to creation. (Qur'an 4:48) Whoever repents sincerely in this life, Allah forgives: “Do not despair of the mercy of Allah; indeed Allah forgives all sins.” (Qur'an 39:53) Ask me about the 99 Names to know Allah better."},
+  {k:"what is the quran|what is quran|how many surah|how many ayah|how many juz|longest surah|shortest surah|revelation of quran|quran|qur'an|koran",
+   topic:"The Qur'an",go:"quran",goLabel:"Read the Qur'an",
+   text:"The Qur'an is Allah's final revelation to Prophet Muhammad ﷺ through angel Jibreel, over 23 years in Makkah and Madinah. It has 114 surahs, 6,236 verses and 30 juz. The longest surah is Al-Baqarah (286 verses); the shortest is Al-Kawthar (3 verses). The first revealed word was “Iqra” — Read. (Qur'an 96:1)\n\n“The best among you are those who learn the Qur'an and teach it.” (Sahih al-Bukhari 5027)\n\nOn this website you can read the complete Qur'an free — Arabic with transliteration and English, Yoruba and Hausa translations, plus recitation audio. Ask me for a verse about patience, gratitude, marriage or any topic, or ask about a specific surah by name or number."},
+  {k:"what is hadith|hadith|sunnah|authentic hadith|sahih bukhari|sahih muslim",
+   topic:"Hadith & Sunnah",go:"hadith",goLabel:"Read authentic hadith",
+   text:"Hadith are the recorded sayings, actions and approvals of Prophet Muhammad ﷺ; his way as a whole is the Sunnah. Allah says: “Whatever the Messenger gives you, take it; and whatever he forbids you, abstain from it.” (Qur'an 59:7)\n\nScholars preserved hadith with chains of narrators and graded them — sahih (authentic), hasan (good), da'if (weak). The most authentic collections are Sahih al-Bukhari and Sahih Muslim.\n\nAsk me “hadith about patience”, “hadith about mother” or any theme, and I will bring you an authentic narration with its source from this website's library."},
+  {k:"prophet muhammad|seerah|life of the prophet|who was muhammad|birth of the prophet|hijrah of the prophet",
+   topic:"Prophet Muhammad ﷺ & seerah",go:"hadith",goLabel:"His hadith",
+   text:"Muhammad ﷺ, son of Abdullah, was born in Makkah around 570 CE, known even before prophethood as Al-Amin, the Trustworthy. At 40, in cave Hira, Jibreel brought the first revelation: “Iqra — Read, in the name of your Lord who created.” (Qur'an 96:1)\n\nHe called to tawhid for 13 years in Makkah facing rejection, then migrated (Hijrah) to Madinah in 622 CE — year 1 of the Hijri calendar — where he built a community of faith, brotherhood and justice. He returned to Makkah in conquest with forgiveness, gave the Farewell Sermon, and passed away in Madinah in 632 CE aged 63.\n\nAllah sent him “as a mercy to the worlds” (Qur'an 21:107) and praised his character: “Indeed, you are of a great moral character.” (Qur'an 68:4) 'A'ishah (RA) said his character was the Qur'an. (Sahih Muslim 746)"},
+  {k:"how many prophets|prophets in islam|messengers of allah|prophets named",
+   topic:"The prophets",go:"quran",goLabel:"Stories in the Qur'an",
+   text:"Allah sent prophets to every nation with one message: worship Allah alone. The Qur'an names 25 prophets, including Adam, Nuh (Noah), Ibrahim (Abraham), Isma'il, Ishaq, Ya'qub, Yusuf (Joseph), Musa (Moses), Harun, Dawud (David), Sulayman (Solomon), Yunus (Jonah), Zakariya, Yahya (John), 'Isa (Jesus) and finally Muhammad ﷺ, the Seal of the Prophets. (Qur'an 33:40)\n\n“We make no distinction between any of His messengers.” (Qur'an 2:285) Ask me about a specific prophet — Ibrahim, Musa, 'Isa, Yusuf, Yunus, Maryam — and I will share his story and lessons."},
+  {k:"abu bakr|umar ibn|uthman ibn|ali ibn|khadijah|aisha|companions|sahabah|caliph|battle of badr|conquest of makkah|islamic history",
+   topic:"Companions & Islamic history",go:"hadith",goLabel:"Hadith library",
+   text:"The Companions (Sahabah) believed, sacrificed and carried Islam to the world. Khadijah (RA), the Prophet's ﷺ first wife, was the first believer and his comfort. Abu Bakr as-Siddiq (RA), his closest friend, was first caliph. 'Umar ibn al-Khattab (RA), Al-Faruq, expanded justice and established the Hijri calendar. 'Uthman ibn 'Affan (RA) compiled the Qur'an into one mushaf. 'Ali ibn Abi Talib (RA), the Prophet's cousin and son-in-law, was famed for knowledge and courage. 'A'ishah (RA) narrated over two thousand hadith and taught the ummah.\n\nKey moments: first revelation 610 CE; Hijrah to Madinah 622; Battle of Badr 624, where 313 believers faced a larger army and Allah gave victory (Qur'an 3:123); conquest of Makkah 630 with general forgiveness; Farewell Sermon and the Prophet's ﷺ passing 632.\n\n“The best of people is my generation, then those who follow them, then those who follow them.” (Sahih al-Bukhari 2652)"},
+  {k:"hijri|islamic calendar|islamic month|muharram|ashura|shawwal|dhul hijjah|rabi al awwal|islamic new year",
+   topic:"Hijri calendar",go:"home",goLabel:"Hijri calendar on Home",
+   text:"The Hijri calendar is lunar — 12 months of 29 or 30 days, about 354 days a year — beginning from the Prophet's ﷺ Hijrah to Madinah in 622 CE. The months: Muharram, Safar, Rabi' al-Awwal, Rabi' al-Thani, Jumada al-Ula, Jumada al-Akhirah, Rajab, Sha'ban, Ramadan, Shawwal, Dhul-Qa'dah, Dhul-Hijjah.\n\nFour months are sacred: Dhul-Qa'dah, Dhul-Hijjah, Muharram and Rajab. (Qur'an 9:36) 'Ashura is 10th Muharram — fasting it expiates the previous year's sins (Sahih Muslim 1162), and fasting the 9th with it is recommended.\n\nAsk me “what is today's Hijri date” and I will tell you. The home page also has a full Hijri calendar; local moon sighting in Nigeria may differ by a day."},
+  {k:"become muslim|convert to islam|revert|new muslim|accept islam|join islam|embrace islam",
+   topic:"Becoming Muslim",go:"teachings",goLabel:"Start learning",
+   text:"Welcome — may Allah bless your journey. A person becomes Muslim by sincerely testifying the shahada with understanding and conviction:\n\nAshhadu an la ilaha illallah, wa ashhadu anna Muhammadan rasulullah.\n“I bear witness that none has the right to be worshipped but Allah, and I bear witness that Muhammad is the Messenger of Allah.”\n\nIt is best said before witnesses at a masjid so the community can support you, but Allah knows your heart wherever you say it. Then learn gradually: wudu and the five prayers first, then fasting and the basics — “Make things easy and do not make them difficult.” (Sahih al-Bukhari 69) Find trustworthy Muslim friends and a qualified teacher, read the Qur'an translation daily, and ask me anything step by step. You are family now."},
+  {k:"menstruation|period and prayer|hayd|nifas|hijab|modesty|awrah|women in islam|can women pray",
+   topic:"Women, hayd & hijab",go:"teachings",goLabel:"Islamic teachings",
+   text:"Islam honours women as full believers with their own rights to education, property, inheritance and dignity: “Whoever does righteousness, male or female, while he is a believer — We will cause him to live a good life.” (Qur'an 16:97)\n\nDuring menstruation (hayd) and post-natal bleeding (nifas), a woman does not pray or fast; she makes up the fasts but not the prayers. (Sahih Muslim 335) She can make dua, dhikr, listen to Qur'an and give sadaqah. When bleeding ends, she makes ghusl and resumes prayer.\n\nHijab is modesty in dress and conduct commanded in Qur'an 24:31 and 33:59; the majority of scholars hold covering the body except face and hands in front of non-mahram men. Men are equally commanded to lower their gaze and guard modesty. (Qur'an 24:30) For personal details, ask a qualified female scholar you trust."},
+  {k:"marriage|married life|my husband|my wife|spouse|in-laws|in laws|mother in law|marital problem|conflict at home|husband and wife",
+   topic:"Marriage & family",go:"marriage",goLabel:"Marriage & family section",
+   text:"Allah describes marriage as tranquillity, love (mawaddah) and mercy (rahmah): “He created for you mates that you may find tranquillity in them, and He placed between you affection and mercy.” (Qur'an 30:21) And He commands: “Live with them in kindness.” (Qur'an 4:19)\n\n“The best of you is the best to his family.” (Jami' at-Tirmidhi 3895) Practical mercy: speak gently, listen before answering, never insult or hit, share burdens, keep private matters private, pray together, and forgive small faults — “A believing man should not hate a believing woman; if he dislikes one trait, he will be pleased with another.” (Sahih Muslim 1469)\n\nFor conflict, talk calmly at a good time, involve trusted family arbiters if needed (Qur'an 4:35), and seek counselling. If there is violence or fear at home, safety comes first — tell trusted family and seek help from authorities and scholars; Islam does not command enduring harm. Our Marriage & Family section and “Peaceful Home, Clear Boundaries” ebook (₦3,500) help further."},
+  {k:"divorce|talaq|khula|separation from husband|separation from wife",
+   topic:"Divorce — general guidance",go:"marriage",goLabel:"Marriage & family",
+   text:"Divorce is permitted in Islam when a marriage cannot continue in kindness, but it is a serious step with strict rules. Allah commands fairness, waiting periods ('iddah), maintenance, and not taking back gifts unjustly (Qur'an 65:1–2; 2:229), and He first encourages reconciliation through family arbiters: “If you fear dissension between the two, send an arbiter from his family and an arbiter from her family.” (Qur'an 4:35)\n\nWhether a talaq has occurred, how many, and your exact rights depend on wording, timing and circumstances — I cannot rule on your personal case. Please consult a qualified scholar and, where needed, legal advice, before acting. If you wish, escalate to WhatsApp and the admin can help you find guidance. May Allah protect your home and grant you clarity."},
+  {k:"raise children|raising children|my children|my child|my son|my daughter|aqiqah|baby name|naming a baby|teach my child|children behaviour|discipline children",
+   topic:"Raising children",go:"kids",goLabel:"Children's corner",
+   text:"Children are a trust (amanah) and coolness of the eyes. Pray for them: Rabbana hab lana min azwajina wa dhurriyyatina qurrata a'yun. (Qur'an 25:74) Ibrahim (AS) prayed: “My Lord, make me an establisher of prayer, and from my descendants.” (Qur'an 14:40)\n\nTeach by example first — they copy your prayer, honesty and kindness. The Prophet ﷺ said: “Command your children to pray when they are seven years old, and discipline them for it at ten, and separate their beds.” (Sunan Abi Dawud 495) Be merciful: “Whoever does not show mercy will not be shown mercy” (Sahih al-Bukhari 5997) — he ﷺ kissed children and played with them.\n\nAqiqah — sacrificing for a newborn, traditionally on the seventh day with shaving the head and giving charity — is a beloved sunnah. Choose a good name with a good meaning, teach Qur'an little and often, and make dua for them by name. Our “40 Nights of Dua for My Children” is ₦3,000."},
+  {k:"anger|angry|control my temper|temper|furious",
+   topic:"Controlling anger",go:"hadith",goLabel:"Hadith on character",
+   text:"The Prophet ﷺ said: “The strong is not the one who overcomes people by wrestling; the strong is the one who controls himself when angry.” (Sahih al-Bukhari 6114; Sahih Muslim 2609)\n\nWhen anger rises: say A'udhu billahi minash-shaytanir-rajim; keep silent — “Whoever believes in Allah and the Last Day, let him speak good or remain silent” (Sahih al-Bukhari 6018); if standing, sit down, and if it remains, lie down (Sunan Abi Dawud 4782); make wudu; and delay decisions until calm.\n\nAllah praises “those who restrain anger and pardon people — and Allah loves the doers of good.” (Qur'an 3:134) Forgiving does not mean accepting repeated harm; set boundaries calmly and seek help where needed."},
+  {k:"backbiting|gossip|gheebah|envy|jealous*|lying|honesty|truthful|speaking ill",
+   topic:"Backbiting, envy & honesty",go:"hadith",goLabel:"Hadith on character",
+   text:"Allah warns against backbiting (gheebah): “Would one of you like to eat the flesh of his brother when dead? You would detest it.” (Qur'an 49:12) The Prophet ﷺ defined it as mentioning your brother with what he dislikes — even if true; if untrue, it is slander. (Sahih Muslim 2589)\n\nEnvy eats good deeds: “Do not envy one another… Be, O servants of Allah, brothers.” (Sahih Muslim 2563) Cure it with gratitude, dua for the person, and remembering Allah's distribution is wise.\n\nTruthfulness leads to righteousness and Paradise; lying leads to wickedness and the Fire. (Sahih al-Bukhari 6094) Guard the tongue, verify news before spreading (Qur'an 49:6), and leave what does not concern you."},
+  {k:"kindness|neighbour|neighbor|smile|help others|good character|akhlaq|mercy to people",
+   topic:"Good character & kindness",go:"hadith",goLabel:"Hadith on character",
+   text:"“Nothing is heavier on the scale of the believer on the Day of Resurrection than good character.” (Jami' at-Tirmidhi 2002)\n\n“The merciful are shown mercy by the Most Merciful. Be merciful to those on earth, and the One above the heavens will be merciful to you.” (Jami' at-Tirmidhi 1924) “Do not belittle any good deed, even meeting your brother with a cheerful face.” (Sahih Muslim 2626)\n\nHonour neighbours and guests, speak good or remain silent (Sahih al-Bukhari 6018), relieve people's hardship and Allah will relieve yours (Sahih Muslim 2699), and treat even animals with mercy. Character is worship people can see."},
+  {k:"halal food|haram food|pork|alcohol|wine|beer|gelatin|halal meat|eat meat|drinking alcohol",
+   topic:"Halal & haram food",go:"teachings",goLabel:"Islamic teachings",
+   text:"Allah permitted pure foods and forbade harmful ones: “Prohibited to you are dead animals, blood, the flesh of swine, and that which has been dedicated to other than Allah…” (Qur'an 5:3) Intoxicants and gambling are called “defilement from the work of Shaytan, so avoid it.” (Qur'an 5:90) Every intoxicant is khamr and every khamr is haram. (Sahih Muslim 2003)\n\nMeat should be from halal animals slaughtered in Allah's name. For doubtful items — gelatin source, flavourings, restaurant meat — “Leave that which makes you doubt for that which does not make you doubt.” (Jami' at-Tirmidhi 2518) Check trusted halal certification locally, and ask a qualified scholar about specific products. Eat with Bismillah, with the right hand, and do not waste: “Eat and drink, but be not excessive.” (Qur'an 7:31)"},
+  {k:"riba|interest on loan|bank loan|loan|borrowing money|mortgage|halal business|business ethics|selling honestly|usury",
+   topic:"Riba & halal business",go:"teachings",goLabel:"Islamic teachings",
+   text:"Allah says: “Allah has permitted trade and has forbidden riba (interest/usury).” (Qur'an 2:275) The Prophet ﷺ cursed the one who consumes riba, the one who pays it, its scribe and its witnesses, saying they are alike. (Sahih Muslim 1598)\n\nHalal business is built on honesty: “The truthful, trustworthy merchant is with the prophets, the truthful and the martyrs.” (Jami' at-Tirmidhi 1209) Disclose defects, weigh fairly, keep promises, pay workers promptly, and avoid deception, gambling-like uncertainty and selling what you do not own.\n\nModern contracts — loans, mortgages, investments, insurance — have details scholars assess case by case. I cannot rule on your specific contract; take its documents to a qualified scholar. For debt worry, ask me for the dua for debt."},
+  {k:"music|singing|listening to songs|nasheed",
+   topic:"Music — general guidance",go:"hadith",goLabel:"Hadith library",
+   text:"Muslims differ on music, and I will present this respectfully. Many scholars prohibit musical instruments based on hadith mentioning instruments among things some people will deem lawful (Sahih al-Bukhari 5590), while permitting singing without instruments on occasions like Eid and weddings, as the Prophet ﷺ allowed. Others permit music whose lyrics and setting are clean.\n\nAll agree: lyrics promoting zina, alcohol, shirk or obscenity are haram, and anything that distracts from prayer and Qur'an harms the heart. Nasheeds with good words, especially without instruments, are widely accepted.\n\nFollow the qualified scholarship you trust, protect your prayers and Qur'an time, and do not let this difference divide you from other Muslims."},
+  {k:"dating|boyfriend|girlfriend|zina|adultery|fornication|premarital|sex before marriage",
+   topic:"Dating, zina & boundaries",go:"marriage",goLabel:"Marriage & family",
+   text:"Allah commands: “Do not approach zina (unlawful sexual relations). Indeed, it is ever an immorality and evil as a way.” (Qur'an 17:32) Islam protects hearts and families by closing the doors that lead there: lowering the gaze (Qur'an 24:30–31), avoiding seclusion with a non-mahram, and keeping interaction respectful and purposeful.\n\nIf you like someone for marriage, the halal path is clear: involve family or a mahram, meet with a mahram present, ask about religion and character, pray istikharah, and proceed to nikah without long delay. “O young people, whoever among you can afford marriage, let him marry…” (Sahih al-Bukhari 5066)\n\nIf you have fallen into sin, the door of tawbah is open — stop, regret, resolve, and return to Allah; He forgives all sins for the sincere. (Qur'an 39:53) Ask me about repentance or dua for marriage."},
+  {k:"gambling|betting|lottery|casino|tattoo|birthday celebration",
+   topic:"Gambling & related matters",go:"teachings",goLabel:"Islamic teachings",
+   text:"Gambling (maysir) is prohibited with intoxicants: “O you who believe, intoxicants, gambling, stone altars and divining arrows are defilement from the work of Shaytan, so avoid it that you may succeed.” (Qur'an 5:90) It devours wealth by chance, breeds enmity, and distracts from prayer. Earn by halal work and trade instead, and if gambling has become a habit, seek support and cut access to betting apps and company.\n\nTattoos: the Prophet ﷺ cursed the tattooer and the one tattooed (Sahih al-Bukhari 5931), so the majority hold permanent tattoos haram; temporary henna is fine.\n\nBirthdays: scholars differ — some avoid celebrations resembling religious festivals, others permit simple family gratitude without extravagance or haram. Follow scholarship you trust and keep gratitude to Allah at the centre."},
+  {k:"dream|dreamt|interpretation of dream|bad dream|nightmare",
+   topic:"Dreams in Islam",go:"duas",goLabel:"Duas & protection",
+   text:"The Prophet ﷺ taught that dreams are of three types: a good dream from Allah, a distressing dream from Shaytan, and what a person thinks about while awake. (Sahih al-Bukhari 7017)\n\nIf you see a good dream: praise Allah and tell only those you love. If you see what you dislike: seek refuge in Allah from Shaytan, spit lightly to your left three times, turn to your other side, do not tell anyone, and it will not harm you. (Sahih Muslim 2261) Praying two rak'ahs also helps.\n\nI cannot give a definite interpretation of your specific dream — only Allah knows the unseen, and dream symbols differ by person. Beware anyone charging money for certain interpretations. Keep Ayat al-Kursi and the three Quls before sleep for protection."},
+  {k:"ruqyah|roqya|spiritual healing|evil eye cure",
+   topic:"Ruqyah",go:"ruqyah",goLabel:"Ruqyah session",
+   text:"Ruqyah is seeking Allah's cure and protection by reciting Qur'an and authentic duas. Allah says: “We send down of the Qur'an that which is healing and mercy for the believers.” (Qur'an 17:82) The Companions recited Al-Fatihah over a stung man and the Prophet ﷺ approved. (Sahih al-Bukhari 5736)\n\nPermissible ruqyah: with Allah's words or authentic duas, in understood language, believing cure is from Allah alone — never amulets, unknown words, or calling on others besides Allah.\n\nThis website's Ruqyah session plays the complete recitation in order: Al-Fatihah, Ayat al-Kursi, the last verses of Al-Baqarah, the three Quls, healing verses and the Prophet's ﷺ duas. Ruqyah complements medical care, never replaces it: “Seek treatment…” (Sunan Abi Dawud 3855) No one can guarantee a cure or diagnose unseen causes."},
+  {k:"inheritance|inherit|share of estate|wasiyyah|writing a will|estate of my father|estate of my mother",
+   topic:"Inheritance — general guidance",go:"teachings",goLabel:"Islamic teachings",
+   text:"Inheritance shares are fixed by Allah in Qur'an 4:11–12 and 4:176 — children, parents and spouses each have prescribed portions, after debts and any valid bequest (wasiyyah, up to one-third for non-heirs). Writing a will is encouraged: “It is not right for a Muslim who has something to bequeath to spend two nights without his will written.” (Sahih al-Bukhari 2738)\n\nExact shares depend on who survives, debts, and local law — I cannot calculate your family's case here, and mistakes cause lasting injustice. Please take the details to a qualified scholar and legal adviser. If you wish, escalate to WhatsApp for help finding guidance."},
+  {k:"learn islam|study islam|seek knowledge|islamic books|where to start learning|seeking knowledge",
+   topic:"Seeking knowledge",go:"teachings",goLabel:"Islamic teachings",
+   text:"“Whoever travels a path seeking knowledge, Allah makes easy for him a path to Paradise.” (Sahih Muslim 2699) And Allah commands: “My Lord, increase me in knowledge.” (Qur'an 20:114)\n\nStart in order: 1) tawhid and the meaning of shahada, 2) wudu and salah until they are firm, 3) daily Qur'an reading with translation — even five verses with reflection, 4) the Prophet's ﷺ seerah and character, 5) fasting, zakat and family rulings as you need them.\n\nLearn from qualified teachers, verify references, practise what you learn, and teach your family. This website's Teachings, Hadith and Duas sections are a gentle daily start, and our ebooks go deeper topic by topic."},
+  {k:"99 names|names of allah|asma ul husna|name of the day",
+   topic:"99 Names of Allah",go:"names",goLabel:"99 Names of Allah",
+   text:"Allah says: “And to Allah belong the best names, so call upon Him by them.” (Qur'an 7:180) The Prophet ﷺ said Allah has ninety-nine names; whoever learns them by heart will enter Paradise. (Sahih al-Bukhari 2736)\n\nBegin with: Ar-Rahman — the Most Merciful; Ar-Rahim — the Most Compassionate; Al-Malik — the King; As-Salam — the Source of Peace; Al-'Aziz — the Almighty; Al-Ghafoor — the Most Forgiving; Ar-Razzaq — the Provider; Al-Wadud — the Most Loving.\n\nOpen the 99 Names section to learn them all with Arabic and meanings, and ask me about a specific name, like “meaning of Ar-Rahman”."},
+  {k:"listen to quran|recitation|quran audio|play surah|audio quran|adhkar audio",
+   topic:"Qur'an & adhkar audio",go:"quran",goLabel:"Read & listen to Qur'an",
+   text:"Listening to Qur'an with reflection brings mercy: “When the Qur'an is recited, listen to it and be silent, that you may receive mercy.” (Qur'an 7:204)\n\nOn this website: open the Qur'an section, choose a surah, and play recitation verse by verse while reading Arabic and translation. The Adhkar section plays complete morning and evening adhkar in order, and the Ruqyah section plays the full healing session.\n\nAudio needs an internet connection. For memorisation, repeat one verse many times daily — little and consistent beats much and rare."},
+  {k:"yoruba|hausa|arabic translation|transliteration|quran in english|translation of quran",
+   topic:"Qur'an translations",go:"quran",goLabel:"Read the Qur'an",
+   text:"This website's Qur'an includes Arabic, transliteration, and English, Yoruba and Hausa translations for all 114 surahs, so you can read and understand in the language of your heart. Open the Qur'an section, choose a surah, and tap the language you prefer on each verse.\n\nReading translation for understanding is rewarded, and learning to recite the Arabic — even slowly, letter by letter — carries double reward for the one who struggles. (Sahih al-Bukhari 4937) Start with Al-Fatihah and the short surahs of Juz 'Amma; our Juz Amma Hifz ebook (₦2,500) supports busy mothers."},
+  {k:"what is on this website|website sections|how do i find|where is the|navigate|what can i do here",
+   topic:"Using this website",go:"more",goLabel:"All sections",
+   text:"Welcome to Islamic Daily Drive — everything is free to read and listen to:\n\n• Qur'an — all 114 surahs, Arabic, transliteration, English/Yoruba/Hausa, audio\n• Prayer Times & Qibla compass, Hijri calendar\n• Hadith library with sources, Duas for real life\n• Morning/evening Adhkar audio & dhikr counter\n• Marriage & Family, Ruqyah session, Islamic Teachings (wudu, ghusl, salah, fasting)\n• 99 Names, Zakat calculator, Ramadan, Children's corner\n• Shop — 15 ebooks with free samples, and free Android app + Majlis Chat downloads\n\nTap a section below, or ask me anything — Islamic questions, orders, or app help."}
+  ];
+
+  var PROPHETS=[
+    {k:"ibrahim|abraham",n:"Prophet Ibrahim (AS)",text:"Ibrahim (AS), the Friend of Allah (Khalilullah), called his people away from idols to worship Allah alone, was thrown into fire and Allah made it cool and safe (Qur'an 21:69), and with his son Isma'il (AS) raised the foundations of the Kaaba, praying: “Our Lord, accept this from us.” (Qur'an 2:127) His willingness to sacrifice his son, ransomed by Allah, is remembered every Eid al-Adha. Lesson: pure tawhid, trust, and leaving comfort for Allah."},
+    {k:"musa|moses",n:"Prophet Musa (AS)",text:"Musa (AS) was raised in Pharaoh's palace, fled to Madyan, and was called by Allah at the burning bush to free Bani Isra'il. With his brother Harun (AS), the staff and the parted sea, he confronted Pharaoh's tyranny; Allah drowned Pharaoh and saved the believers. He received the Tawrah and spoke with Allah. His dua in need — Rabbi inni lima anzalta ilayya min khayrin faqir (Qur'an 28:24) — still teaches us. Lesson: courage before tyranny and turning to Allah in need."},
+    {k:"isa|jesus",n:"Prophet 'Isa (AS)",text:"'Isa ibn Maryam (AS) — Jesus — is honoured in Islam as a mighty messenger of Allah, born miraculously to Maryam (AS) without a father by Allah's command “Be” (Qur'an 3:47), speaking in the cradle, healing the blind and leper and raising the dead by Allah's permission. Muslims believe he was not killed or crucified, but Allah raised him, and he will return before the Day of Judgment. He called people to worship Allah alone: “Indeed, Allah is my Lord and your Lord, so worship Him.” (Qur'an 3:51) Lesson: mercy, humility and pure monotheism."},
+    {k:"yusuf|joseph",n:"Prophet Yusuf (AS)",text:"Yusuf (AS) was thrown into a well by his brothers, sold in Egypt, resisted temptation and chose prison over sin, then interpreted the king's dream and became keeper of Egypt's storehouses, forgiving his brothers: “No blame will there be upon you today. May Allah forgive you.” (Qur'an 12:92) Surah Yusuf is called “the best of stories” (Qur'an 12:3). Lesson: patience, chastity, forgiveness, and Allah's plan through hardship."},
+    {k:"yunus|jonah",n:"Prophet Yunus (AS)",text:"Yunus (AS) left his people in anger, was swallowed by a great fish, and in the darknesses called: La ilaha illa anta, subhanak, inni kuntu minaz-zalimin — “There is no god but You; glory be to You; I have been of the wrongdoers.” (Qur'an 21:87) Allah rescued him, and his people believed. No Muslim calls with this dua in distress except Allah answers him. (Jami' at-Tirmidhi 3505) Lesson: own your mistake and call on Allah in the dark."},
+    {k:"nuh|noah",n:"Prophet Nuh (AS)",text:"Nuh (AS) called his people to Allah for 950 years with patience, built the Ark by Allah's command while mocked, and was saved with the believers when the flood came; even his son who refused was not saved by lineage. (Qur'an 11:25–48) Lesson: long patience in calling to truth, and that faith — not family — is what saves."},
+    {k:"adam",n:"Prophet Adam (AS)",text:"Adam (AS) is the father of mankind, created by Allah, taught the names of things, and honoured as the angels prostrated to him — except Iblis, who refused out of arrogance. Adam and Hawwa (AS) ate from the forbidden tree, then repented: Rabbana zalamna anfusana… (Qur'an 7:23) and Allah forgave them and sent them to earth as His vicegerents. Lesson: repentance after sin, and guarding against arrogance and Shaytan's whisper."},
+    {k:"maryam|mary mother|mother of isa|mother of jesus",n:"Maryam (AS)",text:"Maryam (AS), mother of 'Isa (AS), is among the greatest women of all time, chosen and purified by Allah (Qur'an 3:42), devoted in worship from childhood, sustained with provision in her chamber, and steadfast through trial and people's accusations until Allah vindicated her through her infant son. Surah Maryam (19) tells her story. Lesson: devotion, chastity, patience and trust in Allah."},
+    {k:"ayyub",n:"Prophet Ayyub (AS)",text:"Ayyub (AS) lost wealth, family and health for years yet remained patient and grateful, calling: “Indeed, adversity has touched me, and You are the Most Merciful of the merciful.” (Qur'an 21:83) Allah restored him and doubled his family. Lesson: patience in illness and loss, without complaining against Allah."},
+    {k:"sulayman|solomon",n:"Prophet Sulayman (AS)",text:"Sulayman (AS), son of Dawud (AS), was given a kingdom unlike any other — understanding the speech of birds, command of wind and jinn by Allah's leave — yet he remained grateful: “My Lord, enable me to be grateful for Your favour…” (Qur'an 27:19) Lesson: power and wealth with gratitude and justice."},
+    {k:"dawud|david",n:"Prophet Dawud (AS)",text:"Dawud (AS) defeated Jalut (Goliath) as a youth, was given the Zabur (Psalms), a beautiful voice with which mountains and birds glorified Allah, and just kingship. He fasted alternate days — the most beloved fast to Allah. (Sahih al-Bukhari 1131) Lesson: courage, worship and justice."}
+  ];
+  var SURAH_NOTES={
+    1:"Al-Fatihah, “The Opener”, is the greatest surah and the seven oft-repeated verses (Qur'an 15:87), recited in every rak'ah — a conversation between you and Allah. (Sahih Muslim 395)",
+    2:"Al-Baqarah is the longest surah. “Shaytan flees from a house in which Surah Al-Baqarah is recited.” (Sahih Muslim 780) It contains Ayat al-Kursi (2:255), the greatest verse in the Qur'an (Sahih Muslim 810), and its last two verses suffice whoever recites them at night. (Sahih al-Bukhari 5009)",
+    12:"Yusuf tells the best of stories — patience, chastity and forgiveness through betrayal and prison to honour.",
+    18:"Al-Kahf protects from trials, including the Dajjal; whoever reads it on Friday has light between the two Fridays. (Sahih Muslim 809)",
+    19:"Maryam tells of Zakariya's dua, Maryam's devotion and the birth of 'Isa (AS) — comfort for the waiting heart.",
+    36:"Ya-Sin centres on resurrection, Allah's signs and the messengers; recite it with reflection on the Day we return to Allah.",
+    55:"Ar-Rahman lists Allah's favours with the refrain: “So which of the favours of your Lord would you deny?”",
+    56:"Al-Waqi'ah describes the Day of Judgment and the three groups of people — a powerful reminder of the Hereafter.",
+    67:"Al-Mulk: a surah of thirty verses interceded for a man until he was forgiven. (Jami' at-Tirmidhi 2891) Many recite it nightly.",
+    78:"An-Naba' opens Juz 'Amma with the great news of resurrection and accountability.",
+    94:"Ash-Sharh comforts the heavy heart: “So, surely with hardship comes ease.” (94:5–6)",
+    112:"Al-Ikhlas is equal to one-third of the Qur'an in reward. (Sahih al-Bukhari 5013) Pure tawhid in four verses.",
+    113:"Al-Falaq and An-Nas, the Mu'awwidhat, are the Prophet's ﷺ nightly protection — recite, blow into your hands and wipe over your body. (Sahih al-Bukhari 5017)",
+    114:"An-Nas seeks refuge in the Lord of mankind from the whisperer — recite with Al-Falaq morning, evening and before sleep."
+  };
+  function surahLookup(text,t){
+    if(typeof SURAHS==="undefined")return false;
+    if(phraseHit(t,"ayat al kursi")||phraseHit(t,"ayatul kursi")||phraseHit(t,"verse of the throne")){
+      return sayAnswer("Ayat al-Kursi (Qur'an 2:255)",
+        "Ayat al-Kursi is the greatest verse in the Qur'an. (Sahih Muslim 810)\n\nاللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ\nAllahu la ilaha illa Huwal-Hayyul-Qayyum, la ta'khudhuhu sinatun wa la nawm…\n“Allah — there is no deity except Him, the Ever-Living, the Sustainer of existence. Neither drowsiness overtakes Him nor sleep…” (Qur'an 2:255)\n\nWhoever recites it in the morning is protected until evening, and in the evening until morning; recite it after each prayer and before sleep, and Allah appoints a guardian over you. Read the full verse in Surah Al-Baqarah on this website.",
+        [act("Read Surah Al-Baqarah","quran"),act("Morning & evening adhkar","dhikr")]);
+    }
+    var m=t.match(/surah\s+(\d{1,3})|chapter\s+(\d{1,3})/);
+    var found=null;
+    if(m){var n=parseInt(m[1]||m[2],10);SURAHS.forEach(function(s){if(s[0]===n)found=s})}
+    if(!found){
+      var norm=t.replace(/['-]/g," ");
+      SURAHS.forEach(function(s){
+        if(found)return;
+        var name=s[1].toLowerCase().replace(/['-]/g," ");
+        var bare=name.replace(/^(al|ar|as|ash|at|az|ad|an)\s+/,"");
+        if((name.indexOf(" ")>-1&&phraseHit(norm,name))||(bare.length>=3&&phraseHit(norm,"surah "+bare))||phraseHit(norm,"surah "+name))found=s;
+      });
+    }
+    if(!found)return false;
+    var note=SURAH_NOTES[found[0]]||"Read it with translation and reflection — every surah is guidance and healing for the heart.";
+    return sayAnswer("Surah "+found[1],
+      "Surah "+found[1]+" ("+found[2]+") — “"+found[3]+"”\n\n• Surah number: "+found[0]+" of 114\n• Verses: "+found[4]+"\n• Revealed in: "+(found[5]==="makkah"?"Makkah":"Madinah")+"\n\n"+note+"\n\nOpen it in the Qur'an section to read Arabic with transliteration and English, Yoruba or Hausa translation, and listen to recitation.",
+      [act("Read the Qur'an","quran"),actBot("Ask about another surah","islamic")]);
+  }
+  function nameLookup(t){
+    if(typeof NAMES==="undefined")return false;
+    var norm=t.replace(/['-]/g," "),found=null;
+    NAMES.forEach(function(x){
+      if(found)return;
+      var name=x.tr.toLowerCase().replace(/['-]/g," ");
+      if(name.length>=6&&phraseHit(norm,name))found=x;
+    });
+    if(!found)return false;
+    return sayAnswer("Name of Allah — "+found.tr,
+      found.ar+"\n"+found.tr+" — "+found.en+" (Name "+found.n+" of 99)\n\n“And to Allah belong the best names, so call upon Him by them.” (Qur'an 7:180) Call on Allah by this name in your dua today, and reflect on how He has shown it in your life.\n\nOpen the 99 Names section to learn them all.",
+      [act("99 Names of Allah","names"),act("Make dua","duas")]);
+  }
+  function simpleCalc(text){
+    var m=text.toLowerCase().match(/(?:what is|calculate|compute|solve)?\s*([\d][\d\s+\-*/().]*[\d)])\s*\??$/);
+    if(!m||!/[+\-*/]/.test(m[1]))return null;
+    var expr=m[1].replace(/\s+/g,"");
+    if(!/^[\d+\-*/().]+$/.test(expr))return null;
+    var pos=0;
+    function parseExpr(){var v=parseTerm();while(expr[pos]==="+"||expr[pos]==="-"){var op=expr[pos++];var r=parseTerm();v=op==="+"?v+r:v-r}return v}
+    function parseTerm(){var v=parseFactor();while(expr[pos]==="*"||expr[pos]==="/"){var op=expr[pos++];var r=parseFactor();v=op==="*"?v*r:v/r}return v}
+    function parseFactor(){
+      if(expr[pos]==="("){pos++;var v=parseExpr();if(expr[pos]===")")pos++;return v}
+      if(expr[pos]==="-"){pos++;return -parseFactor()}
+      var start=pos;while(pos<expr.length&&/[\d.]/.test(expr[pos]))pos++;
+      return parseFloat(expr.slice(start,pos));
+    }
+    var result=parseExpr();
+    if(pos!==expr.length||!isFinite(result))return null;
+    return {expr:expr,result:Math.round(result*1000000)/1000000};
+  }
+  function hijriToday(){
+    try{return new Intl.DateTimeFormat("en-u-ca-islamic-umalqura",{day:"numeric",month:"long",year:"numeric"}).format(new Date())}
+    catch(e){try{return new Intl.DateTimeFormat("en-u-ca-islamic",{day:"numeric",month:"long",year:"numeric"}).format(new Date())}catch(e2){return ""}}
+  }
+
+  function kbMatch(t){
+    var best=null,bestScore=0;
+    KB.forEach(function(entry){
+      var score=0;
+      entry.k.split("|").forEach(function(phrase){
+        if(phraseHit(t,phrase))score=Math.max(score,phrase.replace("*","").length);
+      });
+      if(score>bestScore){bestScore=score;best=entry}
+    });
+    return best?{entry:best,score:bestScore}:null;
+  }
+  function islamicReply(text,t,has){
+    /* --- quick menus --- */
+    if(has("ask islamic question","islamic question","ask a question","i have a question")){
+      setQuick(ISLAMIC_QUICK);
+      return sayAnswer("Islamic question",
+        "Assalamu alaikum, ask me any Islamic question — I answer from the Qur'an and authentic Sunnah with references, in shaa Allah.\n\nFor example:\n• How do I perform wudu or salah?\n• Dua for anxiety, debt, healing, a child, exams…\n• Verse about patience · Hadith about mother\n• Fasting, zakat, Hajj, marriage, repentance\n• Surah Al-Kahf · Meaning of Ar-Rahman\n\nTap a topic below or type your question in your own words. For a personal fatwa I will guide you to a qualified scholar and WhatsApp.",
+        [actBot("Dua for me","dua"),actBot("Prayer help","prayer"),actBot("Order an ebook","order")]);
+    }
+    if(has("dua for me","pray for me","need a dua","give me a dua","make a dua for me")){
+      setQuick(DUA_QUICK);
+      return sayAnswer("Dua for you",
+        "May Allah bless you, forgive you, ease your affairs and grant you good in this world and the Hereafter: Rabbana atina fid-dunya hasanah, wa fil-akhirati hasanah, wa qina 'adhaban-nar. (Qur'an 2:201)\n\nTell me your situation and I will give you a specific authentic dua — anxiety, debt and rizq, healing, waiting for a child, marriage, parents, exams, travel or forgiveness. Tap one below or type it.",
+        [act("All duas","duas"),act("Adhkar audio","dhikr")]);
+    }
+    if(has("prayer help","help with prayer","help me pray","salah help")){
+      setQuick(PRAYER_QUICK);
+      return sayAnswer("Prayer help",
+        "May Allah make salah beloved and easy for you. I can help with:\n\n• How to pray salah step by step, and how many rak'ahs\n• Wudu, ghusl and tayammum\n• Prayer times and Qibla direction\n• Missed prayers, tahajjud and witr, Jumu'ah\n• Focus (khushu) and dua after adhan\n\nTap a topic below or type your question.",
+        [act("Prayer times","prayer"),act("Salah lesson","teachings"),act("Qibla compass","qibla")]);
+    }
+    /* --- safety first --- */
+    if(has("kill myself","end my life","suicidal","suicide","self harm","self-harm","want to die","hurt myself")){
+      return sayAnswer("You matter — please reach out now",
+        "I am very sorry you are carrying this pain. Your life is precious to Allah, who says: “Do not kill yourselves. Indeed, Allah is to you ever Merciful.” (Qur'an 4:29) And: “Do not despair of the mercy of Allah.” (Qur'an 39:53)\n\nPlease, right now: tell a trusted family member, friend or imam near you, stay with people, and go to the nearest hospital or call your local emergency number if you might act on these thoughts. You do not have to carry this alone, and seeking help is strength, not weak faith.\n\nI am here to talk and make dua with you, and you can escalate to WhatsApp below to reach a person. May Allah hold your heart and open a way out for you.",
+        [actBot("Talk to a person on WhatsApp","escalate"),act("Duas for hardship","duas")]);
+    }
+    if(has("husband beats","wife beats","beats me","hitting me","domestic violence","abusing me","abuse at home","afraid of my husband","afraid of my wife")){
+      return sayAnswer("Your safety matters",
+        "I am sorry — no one has the right to harm you. The Prophet ﷺ never struck a woman or servant, and said: “The best of you is the best to his family.” (Jami' at-Tirmidhi 3895) Allah commands living together in kindness. (Qur'an 4:19)\n\nPlease protect yourself: tell trusted family, a scholar or community leader, seek medical help for injuries, and contact local authorities or a support organisation if you are in danger. You may escalate to WhatsApp below to speak with a person. May Allah protect you and grant you safety and justice.",
+        [actBot("Talk to a person on WhatsApp","escalate"),act("Marriage & family","marriage")]);
+    }
+    /* --- date, time, simple sums, about --- */
+    if(has("hijri date","islamic date","today hijri","what is today","today's date","what day is","what time is")){
+      var now=new Date(),hijri=hijriToday();
+      var greg=now.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+      var time=now.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+      return sayAnswer("Today's date",
+        "Today is "+greg+" — "+time+" on your device."+(hijri?"\n\nHijri date: "+hijri+" (Umm al-Qura calculation; local moon sighting in Nigeria may differ by a day). The Hijri day begins at Maghrib.":"")+"\n\nMay Allah bless your day. Ask me for prayer times, a dua for today, or any Islamic question.",
+        [act("Prayer times","prayer"),act("Hijri calendar","home"),actBot("Dua for me","dua")]);
+    }
+    var calc=simpleCalc(text);
+    if(calc){
+      return sayAnswer("Calculation",calc.expr+" = "+calc.result+"\n\nAsk me anything else — Islamic questions, duas, orders or app help.",
+        [actBot("Ask Islamic question","islamic"),actBot("Order an ebook","order")]);
+    }
+    if(has("who are you","are you human","are you a bot","are you ai","your name","who made you","who is the founder","founder","owner of this website","about islamic daily drive","about this website","social media","facebook page","youtube channel","tiktok","follow you","contact you","phone number","whatsapp number")){
+      return sayAnswer("About Islamic Daily Drive",
+        "I am the Islamic Daily Drive assistant — an automated helper, not a scholar. I answer Islamic questions from the Qur'an and authentic Sunnah with references, guide ebook orders, and prepare WhatsApp escalation to a person when you need one.\n\nIslamic Daily Drive was founded by Abubakar Muhammad Basheer to share daily Qur'an, hadith, dua and reminders. Follow us:\n• Facebook: facebook.com/IslamicDailyDrive\n• YouTube: @IslamicDailyDrive\n• TikTok: @islamic.daily.drive\n• X: @Islamic_Daily_\n\nFor personal matters, tap “Escalate to WhatsApp” below and your summary will go with you.",
+        [act("About us","about"),actBot("Ask Islamic question","islamic"),actBot("Talk to a person","escalate")]);
+    }
+    if(has("weather","news today","exchange rate","football score","live score","dollar rate")){
+      return sayAnswer("Live information",
+        "I cannot check live weather, news, exchange rates or scores from inside this chat, and I will not guess them for you. Please check a trusted weather or news source for your city.\n\nWhat I can do instantly: prayer times for your location, today's Hijri date, any Islamic question, duas, ebook orders and app help.",
+        [act("Prayer times","prayer"),actBot("Ask Islamic question","islamic")]);
+    }
+    /* --- prophets, surahs, names --- */
+    var bestProphet=null,bestProphetScore=0;
+    PROPHETS.forEach(function(prophet){
+      prophet.k.split("|").forEach(function(ph){
+        if(phraseHit(t,ph)&&ph.length>bestProphetScore){bestProphetScore=ph.length;bestProphet=prophet}
+      });
+    });
+    if(bestProphet)return sayAnswer(bestProphet.n,bestProphet.text+"\n\nAsk me about another prophet, or read their stories in the Qur'an section.",
+      [act("Read the Qur'an","quran"),actBot("Ask another question","islamic")]);
+    if(has("meaning of","name of allah","names of allah")&&nameLookup(t))return true;
+    if(surahLookup(text,t))return true;
+    if(nameLookup(t))return true;
+    /* --- library search + knowledge base --- */
+    var words=queryWords(text);
+    var kb=kbMatch(t);
+    var hadithIntent=has("hadith","narration","prophet said","messenger said","sunnah about");
+    var duaIntent=has("dua","supplication","pray for","prayer for");
+    var verseIntent=has("verse","ayah","ayat","quran say","quran about","allah say","allah says");
+    if(hadithIntent&&typeof HADITH!=="undefined"){
+      var hf=searchLibrary(HADITH,words,function(h){return h.cat},function(h){return h.text+" "+h.narrator});
+      if(hf&&hf.score>=1)return hadithAnswer(hf);
+    }
+    if(verseIntent&&typeof DAILY_VERSES!=="undefined"){
+      var vf=searchLibrary(DAILY_VERSES,words,function(v){return v.theme},function(v){return v.en+" "+v.reflect});
+      if(vf&&vf.score>=3)return verseAnswer(vf);
+    }
+    if(duaIntent&&!(kb&&kb.entry.d)&&typeof DUAS!=="undefined"){
+      var df=searchLibrary(DUAS,words,function(d){return d.cat+" "+d.title},function(d){return d.en});
+      if(df&&df.score>=3)return duaAnswer(df);
+    }
+    if(kb){
+      var e=kb.entry;
+      var note="";
+      if(has("fatwa","is it haram for me","is it halal for me","ruling on my","my personal case")){
+        note="\n\nThis is general Qur'an and Sunnah information, not a personal fatwa. For your exact situation, please consult a qualified scholar you trust — or escalate to WhatsApp below.";
+      }
+      var actions=[];
+      if(e.go)actions.push(act(e.goLabel||"Open section",e.go));
+      actions.push(actBot("Ask another question","islamic"));
+      actions.push(actBot("Talk to a person","escalate"));
+      return sayAnswer(e.topic,e.text+note,actions);
+    }
+    /* --- fallback library search before giving up --- */
+    if(typeof DUAS!=="undefined"){
+      var df2=searchLibrary(DUAS,words,function(d){return d.cat+" "+d.title},function(d){return d.en});
+      if(df2&&df2.score>=4)return duaAnswer(df2);
+    }
+    if(typeof HADITH!=="undefined"){
+      var hf2=searchLibrary(HADITH,words,function(h){return h.cat},function(h){return h.text});
+      if(hf2&&hf2.score>=4)return hadithAnswer(hf2);
+    }
+    if(typeof DAILY_VERSES!=="undefined"){
+      var vf2=searchLibrary(DAILY_VERSES,words,function(v){return v.theme},function(v){return v.en+" "+v.reflect});
+      if(vf2&&vf2.score>=4)return verseAnswer(vf2);
+    }
+    /* --- greetings & thanks --- */
+    if(has("assalam","salam alaikum","hello","good morning","good afternoon","good evening")||phraseHit(t,"hi")||phraseHit(t,"hey")){
+      setQuick(MAIN_QUICK);
+      return sayAnswer("Welcome",
+        "Wa alaikum assalam wa rahmatullahi wa barakatuh. Welcome to Islamic Daily Drive.\n\nAsk me any Islamic question — Qur'an, hadith, salah, wudu, fasting, zakat, marriage, or a dua for your situation. I can also guide your ebook order, free samples, payment and app download. Tap a topic below or type your question.",
+        [actBot("Ask Islamic question","islamic"),actBot("Dua for me","dua"),actBot("Order an ebook","order")]);
+    }
+    if(has("thank","jazak","shukran","barakallahu")){
+      return sayAnswer("You are welcome",
+        "Wa iyyakum — may Allah reward you too and bless your day. Is there anything else I can help you with? Ask another Islamic question, request a dua, or order an ebook.",
+        [actBot("Ask Islamic question","islamic"),actBot("Dua for me","dua"),actBot("Order an ebook","order")]);
+    }
+    if(has("fatwa","is it haram","is it halal","ruling")){
+      return sayAnswer("General guidance & fatwa",
+        "I share general information from the Qur'an and authentic Sunnah with references, but I do not issue personal fatwas — rulings depend on your exact situation, school of thought and circumstances.\n\nPlease tell me the topic (for example prayer, fasting, marriage, finance) and I will share the general evidence, or consult a qualified scholar you trust. You can also escalate to WhatsApp below and your question will go with you.",
+        [actBot("Ask Islamic question","islamic"),actBot("Talk to a person","escalate")]);
+    }
+    /* --- unknown: never invent --- */
+    state.topic="Question for a person";state.question=text;refreshWhatsApp();
+    setQuick(ISLAMIC_QUICK);
+    return sayAnswer("Question noted for a person",
+      "Jazakumullahu khayran for your question:\n\n“"+text+"”\n\nI do not have a verified answer for that in my knowledge, and I will not invent a verse or hadith for you. I have noted it in your summary — tap “Escalate to WhatsApp” below and it will be sent to a person, in shaa Allah.\n\nMeanwhile, I answer instantly on Qur'an verses, hadith, salah and wudu, fasting, zakat, Hajj, duas for every situation, marriage and family, character, ebooks, payment and the app. Tap a topic below or rephrase your question.",
+      [actBot("Talk to a person on WhatsApp","escalate"),actBot("Ask Islamic question","islamic"),actBot("Dua for me","dua")]);
   }
 
   function reply(text){
-    var t=" "+text.toLowerCase()+" ";
+    var t=" "+text.toLowerCase().replace(/[\u2019]/g,"'").replace(/-/g," ")+" ";
     function has(){for(var i=0;i<arguments.length;i++){if(t.indexOf(arguments[i])>-1)return true}return false}
+    state.question=text;
 
     if(has("back to main menu","main menu","menu")){handleBotAction("menu");return}
     if(has("no question")){state.question="No question — ready to order";finishSummary();return}
-    if(has("talk to a person","human","person","whatsapp","escalate","agent","customer care","speak to","call me")){
+    if(has("talk to a person","real person","talk to someone","speak to someone","escalate","customer care","whatsapp number","on whatsapp","to whatsapp","contact you","call me")){
       state.topic="Talk to a person";startEscalation();return}
-    if(has("order an ebook","order","buy","purchase","i want","get the book","checkout")&&!has("after payment")){
+    if((has("order an ebook","order","checkout","get the book")&&!has("after payment","order of","in order to"))||
+       (has("buy","purchase")&&has("ebook","book","bundle","sample"))){
       startOrder();return}
     if(has("free sample","free ebook","free book","free download","sample")){
       state.topic="Free samples";
@@ -4108,24 +4646,24 @@ var WHATSAPP_NUMBER = "2348107342174";
         [{label:"Free 3-Day Dua Sample",href:PRODUCTS[0].url},
          {label:"Free Ramadan Sample",href:PRODUCTS[1].url},
          {label:"See all 15 ebooks",goto:"shop"}]);return}
-    if(has("price","prices","how much","cost","naira","₦")){
+    if(has("prices")||(has("price","how much","cost","naira","₦")&&!has("zakat","sadaqah","fitr"))){
       state.topic="Ebook prices";
       botSay("Our ebook prices:\n\n"+priceList()+"\n\nBest value: the Complete 8-Ebook Bundle is ₦12,500 ( ₦23,500 bought separately). Tap “Order an ebook” and I will guide you.",
         [{label:"Order an ebook",bot:"order"},{label:"Open the shop",goto:"shop"}]);return}
-    if(has("how to pay","pay","payment","bank transfer","card","selar")){
+    if(has("how to pay")||(has("pay","payment","bank transfer","card","selar")&&has("ebook","book","order","selar","bundle")&&!has("zakat","sadaqah","fitr"))){
       state.topic="How to pay on Selar";
       botSay(orderSteps(state.product),
         state.product?[{label:"Continue on Selar",href:state.product.url}]
                      :[{label:"Choose an ebook",bot:"order"},{label:"Open the Selar store",href:STORE}]);return}
-    if(has("after payment","download after","delivery","deliver","receive","did not receive","not received","where is my book","link not","email")){
+    if(has("after payment","download after","delivery","deliver","did not receive","not received","where is my book","download link","email link")){
       state.topic="Delivery / download after payment";
       botSay("Delivery is instant and digital — no physical shipping:\n\n1) After checkout, Selar shows your download button immediately.\n2) Selar also emails the download link to the email you entered — check inbox, spam and promotions.\n3) Download the PDF and save it on your phone; read anytime, even offline.\n\nPaid but no link after 15 minutes? Keep your payment receipt / Selar email, then escalate to WhatsApp with your summary so we can help you quickly.",
         [{label:"Talk to a person",bot:"escalate"},{label:"Open the Selar store",href:STORE}]);return}
-    if(has("refund","problem","complaint","wrong","charged","double","failed","not working","support")){
+    if(has("refund","complaint","charged twice","double charged","payment failed","wrong book","order problem","download problem")){
       state.topic="Refund / support";
       botSay("I am sorry for the trouble — let us fix it, in shaa Allah.\n\nPlease keep: (1) the email you used on Selar, (2) the ebook name, (3) your payment receipt or Selar confirmation. Do not pay again for the same book.\n\nTell me what happened in one message, and I will prepare it for WhatsApp escalation to the admin.",
         [{label:"Prepare my WhatsApp summary",bot:"escalate"}]);return}
-    if(has("affiliate","earn","commission","resell","promote","40%")){
+    if(has("affiliate","commission","resell","promote","40%","earn money","earn from selling")){
       state.topic="Affiliate";
       botSay("Yes — you can earn by sharing our ebooks as a Selar affiliate (40% commission on eligible products). Create a free Selar affiliate account, get your unique link for our store, and share it honestly with your audience. When someone buys through your link, Selar tracks your commission.\n\nWant the admin to guide you? Escalate to WhatsApp with your name and where you will share (Facebook, WhatsApp Status, TikTok…).",
         [{label:"Visit the Selar store",href:STORE},{label:"Talk to a person",bot:"escalate"}]);return}
@@ -4139,41 +4677,7 @@ var WHATSAPP_NUMBER = "2348107342174";
         [{label:"Download Android App (free)",href:APP_URL},
          {label:"Download Majlis Chat (offline)",href:MAJLIS_URL},
          {label:"App details",goto:"app"}]);return}
-    if(has("prayer","salah","fajr","maghrib","isha","adhan","time for")){
-      state.topic="Prayer times";
-      botSay("Prayer times are calculated for your location on this website, with a live countdown to the next prayer. Open Prayer Times, allow location if asked, and you will see Fajr to Isha for today.",
-        [{label:"Open prayer times",goto:"prayer"},{label:"Qibla direction",goto:"qibla"}]);return}
-    if(has("quran","qur'an","surah","ayah","verse","read")){
-      state.topic="Qur'an";
-      botSay("The complete Qur'an is free on this website — all 114 surahs in Arabic with transliteration, English, Yoruba and Hausa translations, plus recitation audio. Tap a surah to read, listen, copy or share a verse.",
-        [{label:"Read the Qur'an",goto:"quran"}]);return}
-    if(has("dua","adhkar","dhikr","azkar","morning","evening","ruqyah")){
-      state.topic="Duas & adhkar";
-      botSay("We have Qur'anic duas for anxiety, debt, parents, spouse and more — plus complete morning and evening adhkar with audio you can play in order, a dhikr counter, and a full ruqyah session. All free here.",
-        [{label:"Read duas",goto:"duas"},{label:"Adhkar audio & dhikr",goto:"dhikr"},{label:"Ruqyah session",goto:"ruqyah"}]);return}
-    if(has("marriage","married","wife","husband","family","motherhood","pregnan","children","waiting","in-law","inlaw")){
-      state.topic="Marriage & family";
-      botSay("For marriage and family, start with our Marriage & Family section — verses, hadith and practices of love (mawaddah) and mercy (rahmah) at home.\n\nHelpful ebooks: Peaceful Home, Clear Boundaries (₦3,500), 40 Nights of Dua for My Children (₦3,000), and the Marriage, Waiting & Motherhood Journal (₦2,500). They teach and remind; outcomes are with Allah alone.",
-        [{label:"Marriage & family",goto:"marriage"},{label:"Order an ebook",bot:"order"}]);return}
-    if(has("hadith","sunnah","prophet")){
-      state.topic="Hadith";
-      botSay("Our Hadith section shares authentic narrations with their sources, for daily motivation and practice. For a personal fatwa, please also ask a qualified scholar you trust.",
-        [{label:"Read hadith",goto:"hadith"}]);return}
-    if(has("ramadan","fasting","iftar","suhoor")){
-      state.topic="Ramadan";
-      botSay("Our Ramadan section has fasting duas, suhoor and iftar reminders. The Ramadan Ready planner (₦3,500) helps busy Muslim women enter Ramadan calm and prepared — and its free sample is ready to download.",
-        [{label:"Ramadan section",goto:"ramadan"},{label:"Free Ramadan sample",href:PRODUCTS[1].url}]);return}
-    if(has("zakat")){state.topic="Zakat";
-      botSay("Our Zakat calculator works out your 2.5% with the nisab threshold, step by step.",
-        [{label:"Zakat calculator",goto:"zakat"}]);return}
-    if(has("assalam","salam","hello","hi ","hey","good morning","good evening")){
-      botSay("Wa alaikum assalam wa rahmatullahi wa barakatuh. Welcome to Islamic Daily Drive. I can help you order an ebook, download the free samples or app, find prayer times, duas and more. What do you need today?");return}
-    if(has("thank","jazak","shukran")){
-      botSay("Wa iyyakum — may Allah reward you too and bless your day. Is there anything else I can help you with?");return}
-
-    state.topic="General question";state.question=text;
-    botSay("Thank you for your message. I have noted it:\n\n“"+text+"”\n\nI answer instantly on ebooks, prices, payment, delivery, the app, prayer times, Qur'an and duas — tap a topic below. If your matter needs a person, escalate to WhatsApp and your summary will go with you.",
-      [{label:"Order an ebook",bot:"order"},{label:"Talk to a person",bot:"escalate"}]);
+    if(islamicReply(text,t,has))return;
     refreshWhatsApp();
   }
 
@@ -4222,7 +4726,7 @@ var WHATSAPP_NUMBER = "2348107342174";
     document.documentElement.classList.add("bot-open");
     if(!state.started){
       state.started=true;setQuick(MAIN_QUICK);
-      botSay("Assalamu alaikum wa rahmatullahi wa barakatuh. Welcome to Islamic Daily Drive customer service.\n\nI reply instantly and can guide your ebook order step by step. Tap a topic below or type your question. If you still need a person, I will prepare your summary for WhatsApp escalation.");
+      botSay("Assalamu alaikum wa rahmatullahi wa barakatuh. Welcome to Islamic Daily Drive.\n\nAsk me any Islamic question — Qur'an, hadith, salah, wudu, fasting, zakat, marriage, or a dua for your situation — and I will answer with references, in shaa Allah. I can also guide your ebook order step by step.\n\nTap a topic below or type your question. If you still need a person, I will prepare your summary for WhatsApp escalation.");
     }
     refreshWhatsApp();scrollDown();
     if(action==="order")setTimeout(function(){startOrder()},state.started?60:420);
